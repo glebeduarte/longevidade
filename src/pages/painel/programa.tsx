@@ -2,6 +2,8 @@ import { FOME, GERAL, HIDRATACAO, MEDICACAO, MOTIVO_THM, PROTEINA, SANGRAMENTO, 
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, Plus, Trash2, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { linhasObesidade, type CheckinObesidade } from '../../lib/checkin-obesidade'
+import { SECOES, textoResposta, visivel, type Avaliacao } from '../../lib/avaliacao'
 import { useAuth } from '../../auth/AuthProvider'
 import { Aviso, Bloco, Botao, Selo, Vazio } from '../../components/ui'
 import { dataBR } from '../../lib/faixas'
@@ -72,10 +74,12 @@ export function AbaPrograma({ pid, nome, podeGerir, clinico, aoEncerrar }:
       <div className="grid xl:grid-cols-12 gap-4 items-start">
         <div className="xl:col-span-7 flex flex-col gap-4">
           <Encontros lista={encontros} podeGerir={podeGerir && !encerrada} aoMudar={carregar} />
+          {trilha && <AvaliacaoPainel pid={pid} podeRevisar={podeGerir} />}
           {clinico && <Protocolos pid={pid} podeEditar={!encerrada} />}
         </div>
         <div className="xl:col-span-5 flex flex-col gap-4">
           {trilha && podeGerir && !encerrada && <TrilhaFase mat={mat} aoMudar={carregar} />}
+          {trilha && podeGerir && !encerrada && <Combinados mat={mat} aoMudar={carregar} />}
           <LinhaCheckins lista={checkins} />
           {trilha && <Historico eventos={eventos} />}
           {podeGerir && !encerrada && <Encerrar pid={pid} nome={nome} mat={mat} aoEncerrar={() => { carregar(); aoEncerrar() }} />}
@@ -258,6 +262,63 @@ function TrilhaFase({ mat, aoMudar }: { mat: Matricula; aoMudar: () => void }) {
   )
 }
 
+function Combinados({ mat, aoMudar }: { mat: Matricula; aoMudar: () => void }) {
+  const peso = !!mat.settings?.peso_checkin
+  async function trocar() {
+    await supabase.from('enrollments').update({ settings: { ...(mat.settings ?? {}), peso_checkin: !peso } }).eq('id', mat.id)
+    aoMudar()
+  }
+  return (
+    <section className="cartao p-5 flex items-start gap-3" aria-label="Combinados">
+      <div className="flex-1"><p className="text-corpo font-medium">Peso no check-in</p>
+        <p className="text-meta text-apoio">Só ligue se foi combinado com a paciente e se a balança não faz mal a ela. Mesmo ligado, o peso é opcional.</p></div>
+      <button role="switch" aria-checked={peso} onClick={trocar} aria-label="Peso no check-in"
+        className={`w-11 h-6 rounded-full shrink-0 relative transition-colors ${peso ? 'bg-cafe' : 'bg-areia'}`}>
+        <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-folha transition-all ${peso ? 'left-[22px]' : 'left-0.5'}`} />
+      </button>
+    </section>
+  )
+}
+
+/** Avaliação inicial: respostas por bloco, origem do preenchimento e revisão pela equipe. */
+function AvaliacaoPainel({ pid, podeRevisar }: { pid: string; podeRevisar: boolean }) {
+  const { session } = useAuth()
+  const [f, setF] = useState<Avaliacao | null>(null)
+  const [abrir, setAbrir] = useState(false)
+  const carregar = useCallback(() => {
+    supabase.from('intake_forms').select('*').eq('patient_id', pid).order('created_at', { ascending: false }).limit(1).maybeSingle()
+      .then(({ data }) => setF((data as Avaliacao) ?? null))
+  }, [pid])
+  useEffect(carregar, [carregar])
+  if (!f) return null
+  async function revisar() {
+    await supabase.from('intake_forms').update({ reviewed_at: new Date().toISOString(), reviewed_by: session?.user.id }).eq('id', f!.id)
+    carregar()
+  }
+  const origem = f.filled_by === 'familiar' ? `familiar ou cuidador${f.helper_name ? ` (${f.helper_name})` : ''}` : f.filled_by === 'equipe' ? 'equipe' : 'paciente'
+  return (
+    <Bloco icone={<Icone tema="questionario" fundo tamanho={36} />} titulo="Avaliação inicial"
+      sub={f.status === 'enviada' ? `Enviada em ${dataBR(f.submitted_at!)} · preenchida por ${origem}${f.reviewed_at ? ` · revisada em ${dataBR(f.reviewed_at)}` : ''}` : `Em andamento · ${Math.min(f.step, SECOES.length)} de ${SECOES.length} partes`}
+      acao={<Botao variante="linha" tamanho="sm" onClick={() => setAbrir(!abrir)}>{abrir ? 'Fechar' : 'Ver respostas'}</Botao>}>
+      <div className="flex flex-col gap-4">
+        <p className="text-meta text-apoio">Relato da paciente. Os dados confirmados pela equipe ficam no atendimento e nos exames.</p>
+        {abrir && SECOES.map(s => {
+          const r = f.answers?.[s.k]
+          const linhas = s.campos.filter(c => visivel(c, r)).map(c => [c.rotulo, textoResposta(r?.[c.k])] as const).filter(([, v]) => v)
+          if (!linhas.length) return null
+          return (
+            <div key={s.k}>
+              <p className="rotulo mb-1">{s.titulo}</p>
+              {linhas.map(([q, v]) => <Linha key={q} r={q}>{v}</Linha>)}
+            </div>
+          )
+        })}
+        {podeRevisar && f.status === 'enviada' && !f.reviewed_at && <Botao className="self-start" tamanho="sm" onClick={revisar}><Check className="w-4 h-4" />Marcar como revisada</Botao>}
+      </div>
+    </Bloco>
+  )
+}
+
 function Historico({ eventos }: { eventos: EventoMatricula[] }) {
   if (!eventos.length) return null
   return (
@@ -360,6 +421,11 @@ function LinhaCheckins({ lista }: { lista: Checkin[] }) {
 
 export function DetalheCheckin({ c }: { c: Checkin }) {
   const a = c.answers!
+  if ((a as { versao?: string }).versao === 'obesidade-1') return (
+    <div className="px-5 pb-4 flex flex-col">
+      {linhasObesidade(a as unknown as CheckinObesidade).map(([r, v]) => <Linha key={r} r={r}>{v}</Linha>)}
+    </div>
+  )
   if (a.v === 2) return <DetalheV2 c={c} />
   return (
     <div className="px-5 pb-4 flex flex-col gap-2">

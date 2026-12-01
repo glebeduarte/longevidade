@@ -3,7 +3,7 @@ import { ChevronRight, Plus, Search, Send, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { Icone, degrade, temaDoDominio, type Tema } from '../../components/icones'
-import { useAuth } from '../../auth/AuthProvider'
+import { can, useAuth } from '../../auth/AuthProvider'
 import { Aviso, Botao, Campo, Iniciais, Selecao, Selo, Titulo, Vazio } from '../../components/ui'
 import { dataBR } from '../../lib/faixas'
 import { idadeEm } from '../../lib/clinica'
@@ -29,7 +29,7 @@ const quando = (d: string) => {
   return dias <= 0 ? 'hoje' : dias === 1 ? 'ontem' : dias < 30 ? `há ${dias} dias` : dataBR(d)
 }
 
-type Alerta = { id: string; message: string; created_at: string; patient_id: string; patients: { full_name: string } | null }
+type Alerta = { id: string; message: string; created_at: string; patient_id: string; kind: string; priority: 'maxima' | 'alta' | 'normal'; due_at: string | null; acknowledged_at: string | null; assigned_to: string | null; patients: { full_name: string } | null; responsavel?: { full_name: string } | null }
 type MapaAberto = { id: string; started_at: string; patient_id: string; patients: { full_name: string } | null }
 type Envio = { id: string; created_at: string; patient_id: string; patients: { full_name: string } | null; questionnaires: { name: string } | null }
 type RespostaR = { id: string; submitted_at: string; patient_id: string; band_label: string | null; band_level: string | null; patients: { full_name: string } | null; questionnaires: { name: string } | null }
@@ -60,8 +60,11 @@ function Destaque({ tema, valor, rotulo, nota, to, urgente }: { tema: Tema; valo
   )
 }
 
+const PESO = { maxima: 0, alta: 1, normal: 2 } as const
+const dataHoraCurta = (d: string) => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+
 export function Hoje() {
-  const { profile } = useAuth()
+  const { profile, perms } = useAuth()
   const [alertas, setAlertas] = useState<Alerta[]>([])
   const [mapas, setMapas] = useState<MapaAberto[]>([])
   const [envios, setEnvios] = useState<Envio[]>([])
@@ -72,8 +75,8 @@ export function Hoje() {
   const [todas, setTodas] = useState(false)
 
   const carregar = () => {
-    supabase.from('clinical_alerts').select('id, message, created_at, patient_id, patients(full_name)').is('resolved_at', null).order('created_at')
-      .then(({ data }) => setAlertas((data as unknown as Alerta[]) ?? []))
+    supabase.from('clinical_alerts').select('id, message, created_at, patient_id, kind, priority, due_at, acknowledged_at, assigned_to, patients(full_name), responsavel:assigned_to(full_name)').is('resolved_at', null).order('created_at')
+      .then(({ data }) => setAlertas(((data as unknown as Alerta[]) ?? []).sort((a, b) => PESO[a.priority] - PESO[b.priority] || (a.due_at ?? '').localeCompare(b.due_at ?? ''))))
     supabase.from('health_maps').select('id, started_at, patient_id, patients(full_name)').eq('status', 'em_andamento').order('started_at')
       .then(({ data }) => setMapas((data as unknown as MapaAberto[]) ?? []))
     supabase.from('questionnaire_assignments').select('id, created_at, patient_id, patients(full_name), questionnaires(name)').eq('status', 'pendente').order('created_at')
@@ -89,6 +92,7 @@ export function Hoje() {
   }
   useEffect(carregar, [])
 
+  async function assumir(id: string) { await supabase.rpc('assumir_alerta', { p_id: id }); carregar() }
   async function resolver(id: string) {
     await supabase.from('clinical_alerts').update({ resolved_at: new Date().toISOString(), resolved_by: profile?.id }).eq('id', id)
     carregar()
@@ -143,8 +147,14 @@ export function Hoje() {
                 <div className="flex-1 min-w-[220px]">
                   <Link to={`/painel/pacientes/${a.patient_id}`} className="text-corpo font-medium link">{nomeLimpo(a.patients?.full_name)}</Link>
                   <p className="text-meta text-apoio mt-0.5">{a.message}</p>
+                  <p className="text-meta mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                    <Selo tom={a.priority === 'maxima' ? 'risco' : a.priority === 'alta' ? 'alerta' : 'neutro'}>{{ maxima: 'Prioridade máxima', alta: 'Prioridade alta', normal: 'Rotina' }[a.priority]}</Selo>
+                    {a.due_at && <span className={`tabular-nums ${new Date(a.due_at) < new Date() ? 'text-terracota font-medium' : 'text-apoio'}`}>prazo {dataHoraCurta(a.due_at)}</span>}
+                    <span className="text-apoio">{a.responsavel?.full_name ? `com ${a.responsavel.full_name}` : 'sem responsável'}</span>
+                  </p>
                 </div>
                 <span className="text-meta text-apoio tabular-nums">{quando(a.created_at)}</span>
+                {a.assigned_to !== profile?.id && (profile?.role === 'medica' || can(profile, perms, 'can_answer_checkins')) && <Botao variante="texto" tamanho="sm" onClick={() => assumir(a.id)}>Assumir</Botao>}
                 {profile?.role === 'medica' && <Botao variante="linha" tamanho="sm" onClick={() => resolver(a.id)}>Marcar como avaliado</Botao>}
               </li>
             ))}

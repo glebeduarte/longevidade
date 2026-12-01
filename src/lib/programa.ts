@@ -1,5 +1,5 @@
 import type { CheckinV2 } from './checkin'
-export type Modulos = { menopausa?: boolean; checkin?: boolean; calculos?: string[]; questionarios_ocultos?: string[] }
+export type Modulos = { menopausa?: boolean; checkin?: boolean; checkin_versao?: string; avaliacao_inicial?: boolean; bateria_inicial?: string[]; calculos?: string[]; questionarios_ocultos?: string[] }
 export type Linha = { id: string; slug: string; name: string; description: string | null; modules: Modulos; sort: number; active: boolean }
 export type Programa = {
   id: string; slug: string; name: string; duration_months: number; encounters: number; price_cents: number
@@ -9,7 +9,7 @@ export type Programa = {
 export type StatusMatricula = 'rascunho' | 'aguardando' | 'ativa' | 'pausada' | 'concluida' | 'cancelada'
 export type Matricula = {
   id: string; patient_id: string; program_id: string; start_date: string; end_date: string; active_end_date: string | null
-  status: StatusMatricula; notes: string | null; programs?: Programa | null
+  status: StatusMatricula; notes: string | null; settings?: { peso_checkin?: boolean } | null; programs?: Programa | null
 }
 export type EventoMatricula = { id: string; enrollment_id: string; kind: string; detail: Record<string, unknown>; reason: string | null; author: string | null; at: string; profiles?: { full_name: string } | null }
 
@@ -29,7 +29,8 @@ export const ACAO_MATRICULA: Record<string, string> = {
 export function modulos(m: Matricula | null | undefined): Required<Modulos> {
   const md = m?.programs?.program_lines?.modules ?? {}
   return {
-    menopausa: md.menopausa ?? true, checkin: md.checkin ?? true,
+    menopausa: md.menopausa ?? true, checkin: md.checkin ?? true, checkin_versao: md.checkin_versao ?? 'longevidade-2',
+    avaliacao_inicial: md.avaliacao_inicial ?? false, bateria_inicial: md.bateria_inicial ?? [],
     calculos: md.calculos ?? ['prevent', 'frax', 'tev', 'preensao', 'gail', 'fib4', 'ckd', 'calcio'],
     questionarios_ocultos: md.questionarios_ocultos ?? [],
   }

@@ -5,6 +5,7 @@ import { LayoutApp, LayoutPainel, Protegido } from './layouts/layouts'
 import { DefinirSenha, Entrar, Esqueci } from './pages/auth'
 import { Evolucao, Inicio, MeuProtocolo } from './pages/app/app'
 import { CheckinPaciente } from './pages/app/checkin'
+import { AvaliacaoInicial } from './pages/app/avaliacao'
 import { Equipe, Hoje, Pacientes } from './pages/painel/painel'
 import { Agenda, FilaCheckins, VerComo, Videos } from './pages/painel/rotina'
 import { FichaPaciente } from './pages/painel/ficha'
@@ -46,6 +47,7 @@ export default function App() {
               <Route path="questionarios/:id" element={<Responder />} />
               <Route path="protocolo" element={<MeuProtocolo />} />
               <Route path="checkin" element={<CheckinPaciente />} />
+              <Route path="avaliacao" element={<AvaliacaoInicial />} />
               <Route path="evolucao" element={<Evolucao />} />
             </Route>
           </Route>

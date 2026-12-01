@@ -5,7 +5,8 @@ import { supabase } from '../../lib/supabase'
 import { Aviso, Botao } from '../../components/ui'
 import { COR, Icone, Rosto, type Tema } from '../../components/icones'
 import { useVista } from '../../lib/vista'
-import { dataLonga } from '../../lib/programa'
+import { dataLonga, modulos } from '../../lib/programa'
+import { CheckinObesidade } from './checkin-obesidade'
 import {
   ALERTAS_GERAIS, ALERTAS_GLP1, ALERTAS_THM, EFEITOS_THM, FOME, GERAL, HIDRATACAO, MEDICACAO, MOTIVO_THM, MUDANCAS, PROTEINA,
   QUAIS_THM, SANGRAMENTO, SINTOMAS_GLP1, faltando, textoReacao, vazio, type BlocoGlp1, type BlocoThm, type CheckinV2,
@@ -13,9 +14,9 @@ import {
 import { Cabecalho, usePrograma } from './app'
 
 const CHAVE = 'longevidade:rascunho-checkin-v2'
-const campo = 'w-full rounded-lg border border-controle bg-folha px-3.5 text-[16px] focus:outline-none focus:border-cafe min-h-[48px]'
+export const campo = 'w-full rounded-lg border border-controle bg-folha px-3.5 text-[16px] focus:outline-none focus:border-cafe min-h-[48px]'
 
-function Bloco({ titulo, tema, children, sub }: { titulo: string; tema: Tema; children: ReactNode; sub?: string }) {
+export function Bloco({ titulo, tema, children, sub }: { titulo: string; tema: Tema; children: ReactNode; sub?: string }) {
   return (
     <section className="cartao p-4 flex flex-col gap-4">
       <div className="flex items-center gap-3">
@@ -26,10 +27,10 @@ function Bloco({ titulo, tema, children, sub }: { titulo: string; tema: Tema; ch
     </section>
   )
 }
-function Pergunta({ texto, children }: { texto: string; children: ReactNode }) {
+export function Pergunta({ texto, children }: { texto: string; children: ReactNode }) {
   return <fieldset className="flex flex-col gap-2"><legend className="text-[16px] font-medium mb-2 leading-snug">{texto}</legend>{children}</fieldset>
 }
-function Escolha<K extends string>({ opcoes, valor, onChange, colunas = 1 }: { opcoes: Array<[K, string]>; valor?: K; onChange: (k: K) => void; colunas?: 1 | 2 | 3 }) {
+export function Escolha<K extends string>({ opcoes, valor, onChange, colunas = 1 }: { opcoes: Array<[K, string]>; valor?: K; onChange: (k: K) => void; colunas?: 1 | 2 | 3 }) {
   return (
     <div className={`grid gap-2 ${colunas === 2 ? 'grid-cols-2' : colunas === 3 ? 'grid-cols-3' : ''}`} role="radiogroup">
       {opcoes.map(([k, r]) => (
@@ -39,7 +40,7 @@ function Escolha<K extends string>({ opcoes, valor, onChange, colunas = 1 }: { o
     </div>
   )
 }
-function Varias({ opcoes, valor, onChange }: { opcoes: string[]; valor: string[]; onChange: (v: string[]) => void }) {
+export function Varias({ opcoes, valor, onChange }: { opcoes: string[]; valor: string[]; onChange: (v: string[]) => void }) {
   return (
     <div className="flex flex-col gap-2">
       {opcoes.map(o => {
@@ -54,7 +55,7 @@ function Varias({ opcoes, valor, onChange }: { opcoes: string[]; valor: string[]
     </div>
   )
 }
-function Nota({ rotulo, tema, valor, onChange, min, max }: { rotulo: string; tema: Tema; valor?: number; onChange: (n: number) => void; min: string; max: string }) {
+export function Nota({ rotulo, tema, valor, onChange, min, max }: { rotulo: string; tema: Tema; valor?: number; onChange: (n: number) => void; min: string; max: string }) {
   const [claro, forte] = COR[tema]
   return (
     <div className="flex flex-col gap-2">
@@ -73,7 +74,7 @@ function Nota({ rotulo, tema, valor, onChange, min, max }: { rotulo: string; tem
     </div>
   )
 }
-function Dias({ valor, onChange, extra }: { valor?: number | 'sem_meta'; onChange: (v: number | 'sem_meta') => void; extra?: [string, string] }) {
+export function Dias({ valor, onChange, extra }: { valor?: number | 'sem_meta'; onChange: (v: number | 'sem_meta') => void; extra?: [string, string] }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-8 gap-1.5">
@@ -87,20 +88,27 @@ function Dias({ valor, onChange, extra }: { valor?: number | 'sem_meta'; onChang
     </div>
   )
 }
-const NumCampo = ({ rotulo, valor, onChange, sufixo }: { rotulo: string; valor?: number | null; onChange: (v: number | null) => void; sufixo?: string }) => (
+export const NumCampo = ({ rotulo, valor, onChange, sufixo }: { rotulo: string; valor?: number | null; onChange: (v: number | null) => void; sufixo?: string }) => (
   <label className="flex flex-col gap-1.5 text-corpo">{rotulo}
     <span className="relative"><input inputMode="decimal" value={valor ?? ''} onChange={e => onChange(e.target.value ? Number(e.target.value.replace(',', '.')) : null)} className={`${campo} ${sufixo ? 'pr-14' : ''}`} />
       {sufixo && <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-apoio">{sufixo}</span>}</span>
   </label>
 )
-const Texto = ({ rotulo, valor, onChange, linhas = 2, dica }: { rotulo: string; valor?: string; onChange: (v: string) => void; linhas?: number; dica?: string }) => (
+export const Texto = ({ rotulo, valor, onChange, linhas = 2, dica }: { rotulo: string; valor?: string; onChange: (v: string) => void; linhas?: number; dica?: string }) => (
   <label className="flex flex-col gap-1.5 text-corpo">{rotulo}
     <textarea rows={linhas} value={valor ?? ''} placeholder={dica} onChange={e => onChange(e.target.value)} className={`${campo} !h-auto py-2.5`} />
   </label>
 )
 
-/** Check-in semanal da paciente, referente aos últimos sete dias. */
+/** Check-in: cada programa tem o seu formulário. */
 export function CheckinPaciente() {
+  const { m } = usePrograma()
+  if (m === undefined) return <div className="px-4 pt-8"><p className="rotulo">Carregando</p></div>
+  return modulos(m).checkin_versao === 'obesidade-1' ? <CheckinObesidade /> : <CheckinLongevidade />
+}
+
+/** Check-in semanal do Longevidade, referente aos últimos sete dias. */
+function CheckinLongevidade() {
   const { aberto, proximoCheckin, checkins, carregar } = usePrograma()
   const vista = useVista()
   const [a, setA] = useState<CheckinV2>(vazio)
@@ -278,7 +286,7 @@ export function CheckinPaciente() {
   )
 }
 
-function Emergencia() {
+export function Emergencia() {
   return (
     <div className="rounded-lg bg-folha border border-terracota/40 p-4 flex flex-col gap-2.5">
       <p className="text-[16px] font-medium text-terracota">Procure atendimento agora. Não espere pelo retorno da equipe.</p>
