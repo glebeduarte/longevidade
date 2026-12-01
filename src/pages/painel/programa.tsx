@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, Plus, Trash2, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { linhasObesidade, type CheckinObesidade } from '../../lib/checkin-obesidade'
+import { DIAS_SEMANA, PILARES, STATUS_META, semana, type Marcacao, type Meta } from '../../lib/metas'
 import { SECOES, textoResposta, visivel, type Avaliacao } from '../../lib/avaliacao'
 import { useAuth } from '../../auth/AuthProvider'
 import { Aviso, Bloco, Botao, Selo, Vazio } from '../../components/ui'
@@ -74,7 +75,9 @@ export function AbaPrograma({ pid, nome, podeGerir, clinico, aoEncerrar }:
       <div className="grid xl:grid-cols-12 gap-4 items-start">
         <div className="xl:col-span-7 flex flex-col gap-4">
           <Encontros lista={encontros} podeGerir={podeGerir && !encerrada} aoMudar={carregar} />
+          {trilha && <Metas pid={pid} mat={mat} podeEditar={!encerrada} />}
           {trilha && <AvaliacaoPainel pid={pid} podeRevisar={podeGerir} />}
+          {trilha && clinico && <MapaAnexo pid={pid} mat={mat} />}
           {clinico && <Protocolos pid={pid} podeEditar={!encerrada} />}
         </div>
         <div className="xl:col-span-5 flex flex-col gap-4">
@@ -257,6 +260,152 @@ function TrilhaFase({ mat, aoMudar }: { mat: Matricula; aoMudar: () => void }) {
           <textarea value={motivo} onChange={e => setMotivo(e.target.value)} rows={2} className="campo" placeholder="Fica registrada no histórico" /></label>}
         {acao && <Botao className="self-end" disabled={!motivo.trim() || (acao === 'trilha' && !trilha)} onClick={aplicar}>Aplicar</Botao>}
         {erro && <Aviso tipo="erro">{erro}</Aviso>}
+      </div>
+    </Bloco>
+  )
+}
+
+const META_VAZIA = { descricao: '', pilar: 'movimento' as Meta['pilar'], dias: [] as number[], valor_inicial: '', alvo: '', unidade: '', prazo: '', responsavel: '', barreiras: '', apoio: '', revisao: '' }
+
+/** Metas compartilhadas: até três ativas, escritas com a paciente. Ajustar não é falhar. */
+function Metas({ pid, mat, podeEditar }: { pid: string; mat: Matricula; podeEditar: boolean }) {
+  const [lista, setLista] = useState<Meta[]>([])
+  const [marcas, setMarcas] = useState<Marcacao[]>([])
+  const [edit, setEdit] = useState<string | 'nova' | null>(null)
+  const [f, setF] = useState(META_VAZIA)
+  const [erro, setErro] = useState<string | null>(null)
+  const carregar = useCallback(() => {
+    supabase.from('goals').select('*').eq('patient_id', pid).order('created_at').then(({ data }) => setLista((data as Meta[]) ?? []))
+    supabase.from('goal_checks').select('goal_id, day').eq('patient_id', pid).gte('day', semana()[0].iso).then(({ data }) => setMarcas((data as Marcacao[]) ?? []))
+  }, [pid])
+  useEffect(carregar, [carregar])
+  const ativas = lista.filter(m => m.status === 'ativa')
+  const outras = lista.filter(m => m.status !== 'ativa')
+  const dias = semana()
+
+  function abrir(m?: Meta) {
+    setErro(null)
+    if (!m) { setF(META_VAZIA); return setEdit('nova') }
+    setF({ descricao: m.descricao, pilar: m.pilar, dias: m.dias, valor_inicial: m.valor_inicial ?? '', alvo: m.alvo ?? '', unidade: m.unidade ?? '', prazo: m.prazo ?? '',
+      responsavel: m.responsavel ?? '', barreiras: m.barreiras ?? '', apoio: m.apoio ?? '', revisao: m.revisao ?? '' })
+    setEdit(m.id)
+  }
+  async function salvar() {
+    setErro(null)
+    const dados = { ...f, prazo: f.prazo || null, revisao: f.revisao || null, patient_id: pid, enrollment_id: mat.id }
+    const { error } = edit === 'nova' ? await supabase.from('goals').insert(dados) : await supabase.from('goals').update(dados).eq('id', edit!)
+    if (error) return setErro(error.message.includes('limite') ? 'Já há três metas ativas. Pause ou conclua uma antes de criar outra.' : 'Não foi possível salvar.')
+    setEdit(null); carregar()
+  }
+  async function status(m: Meta, st: Meta['status']) {
+    const { error } = await supabase.from('goals').update({ status: st }).eq('id', m.id)
+    if (error) setErro(error.message.includes('limite') ? 'Já há três metas ativas.' : 'Não foi possível mudar.')
+    carregar()
+  }
+  const campoTxt = (k: keyof typeof f, r: string, dica?: string) => (
+    <label className="flex flex-col gap-1 text-meta text-apoio">{r}<input value={f[k] as string} placeholder={dica} onChange={e => setF({ ...f, [k]: e.target.value })} className="campo" /></label>
+  )
+
+  return (
+    <Bloco icone={<Icone tema="atividade" fundo tamanho={36} />} titulo="Metas" sub="Até três ativas, com as palavras da paciente. Ela vê as ativas no cartão Minha semana."
+      acao={podeEditar && ativas.length < 3 && edit === null ? <Botao variante="linha" tamanho="sm" onClick={() => abrir()}><Plus className="w-4 h-4" />Nova meta</Botao> : undefined}>
+      <div className="flex flex-col gap-3">
+        {edit && (
+          <div className="painel-tom p-3 flex flex-col gap-3">
+            {campoTxt('descricao', 'O quê, quando e onde', 'Caminhar 15 minutos depois do almoço')}
+            <label className="flex flex-col gap-1 text-meta text-apoio">Pilar
+              <select value={f.pilar} onChange={e => setF({ ...f, pilar: e.target.value as Meta['pilar'] })} className="campo">{Object.entries(PILARES).map(([k, r]) => <option key={k} value={k}>{r}</option>)}</select></label>
+            <div className="flex flex-col gap-1"><span className="text-meta text-apoio">Dias combinados (vazio: qualquer dia)</span>
+              <div className="flex gap-1">{DIAS_SEMANA.map((d, i) => {
+                const on = f.dias.includes(i)
+                return <button key={d} type="button" aria-pressed={on} onClick={() => setF({ ...f, dias: on ? f.dias.filter(x => x !== i) : [...f.dias, i].sort() })}
+                  className={`h-9 flex-1 rounded border text-meta ${on ? 'bg-cafe text-creme border-cafe' : 'bg-folha border-borda'}`}>{d}</button>
+              })}</div></div>
+            <div className="grid grid-cols-3 gap-2">{campoTxt('valor_inicial', 'Valor inicial')}{campoTxt('alvo', 'Alvo')}{campoTxt('unidade', 'Unidade')}</div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex flex-col gap-1 text-meta text-apoio">Prazo<input type="date" value={f.prazo} onChange={e => setF({ ...f, prazo: e.target.value })} className="campo" /></label>
+              <label className="flex flex-col gap-1 text-meta text-apoio">Revisar em<input type="date" value={f.revisao} onChange={e => setF({ ...f, revisao: e.target.value })} className="campo" /></label>
+            </div>
+            {campoTxt('responsavel', 'Responsável')}{campoTxt('barreiras', 'Barreiras')}{campoTxt('apoio', 'Apoio necessário')}
+            <div className="flex gap-2 justify-end">
+              <Botao variante="texto" tamanho="sm" onClick={() => setEdit(null)}><X className="w-4 h-4" />Cancelar</Botao>
+              <Botao tamanho="sm" disabled={!f.descricao.trim()} onClick={salvar}>Salvar meta</Botao>
+            </div>
+          </div>
+        )}
+        {erro && <Aviso tipo="erro">{erro}</Aviso>}
+        {!ativas.length && !edit && <p className="text-corpo text-apoio">Nenhuma meta ativa.</p>}
+        {ativas.map(m => (
+          <div key={m.id} className="border-t border-regra pt-3 first:border-0 first:pt-0">
+            <div className="flex items-start gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-corpo font-medium">{m.descricao}</p>
+                <p className="text-meta text-apoio">{[PILARES[m.pilar], m.dias.length ? m.dias.map(d => DIAS_SEMANA[d]).join(', ') : null, m.alvo ? `alvo ${m.alvo}${m.unidade ? ` ${m.unidade}` : ''}` : null, m.revisao ? `revisar em ${dataBR(m.revisao)}` : null].filter(Boolean).join(' · ')}</p>
+                {(m.barreiras || m.apoio) && <p className="text-meta text-apoio">{[m.barreiras && `Barreiras: ${m.barreiras}`, m.apoio && `Apoio: ${m.apoio}`].filter(Boolean).join(' · ')}</p>}
+              </div>
+              {podeEditar && <Botao variante="texto" tamanho="sm" onClick={() => abrir(m)}>Ajustar</Botao>}
+            </div>
+            <div className="mt-2 flex gap-1" aria-label="Últimos sete dias">
+              {dias.map(d => <span key={d.iso} title={dataBR(d.iso)} className={`h-6 flex-1 rounded text-[11px] grid place-items-center ${marcas.some(x => x.goal_id === m.id && x.day === d.iso) ? 'bg-oliva text-creme' : 'bg-tom text-apoio'}`}>{DIAS_SEMANA[d.dow][0]}</span>)}
+            </div>
+            {podeEditar && <div className="mt-2 flex gap-3 text-meta">
+              <button className="link" onClick={() => status(m, 'concluida')}>Concluir</button>
+              <button className="link" onClick={() => status(m, 'pausada')}>Pausar</button>
+            </div>}
+          </div>
+        ))}
+        {outras.length > 0 && <details className="text-meta text-apoio"><summary className="cursor-pointer">Anteriores ({outras.length})</summary>
+          <ul className="mt-2 flex flex-col gap-1.5">{outras.map(m => <li key={m.id} className="flex gap-2"><span className="flex-1">{m.descricao} · {STATUS_META[m.status]}</span>
+            {podeEditar && m.status === 'pausada' && ativas.length < 3 && <button className="link" onClick={() => status(m, 'ativa')}>Retomar</button>}</li>)}</ul></details>}
+      </div>
+    </Bloco>
+  )
+}
+
+type Anexo = { id: string; moment: 'inicio' | 'encerramento' | 'outro'; file_path: string; sent_at: string; note: string | null }
+const MOMENTO: Record<Anexo['moment'], string> = { inicio: 'Início do plano', encerramento: 'Encerramento', outro: 'Outro momento' }
+
+/** Mapa em saúde enviado à paciente: no início (depois da primeira consulta) e no encerramento. Fica no app, em Evolução. */
+function MapaAnexo({ pid, mat }: { pid: string; mat: Matricula }) {
+  const [lista, setLista] = useState<Anexo[]>([])
+  const [momento, setMomento] = useState<Anexo['moment']>('inicio')
+  const [data, setData] = useState(hojeISO())
+  const [arquivo, setArquivo] = useState<File | null>(null)
+  const [estado, setEstado] = useState<'' | 'enviando' | 'erro'>('')
+  const carregar = useCallback(() => {
+    supabase.from('health_map_files').select('*').eq('patient_id', pid).order('sent_at').then(({ data: d }) => setLista((d as Anexo[]) ?? []))
+  }, [pid])
+  useEffect(carregar, [carregar])
+  async function enviar() {
+    if (!arquivo) return
+    setEstado('enviando')
+    const caminho = `${pid}/mapa-${momento}-${Date.now()}.${arquivo.name.split('.').pop()?.toLowerCase() ?? 'pdf'}`
+    const up = await supabase.storage.from('clinico').upload(caminho, arquivo, { contentType: arquivo.type })
+    if (up.error) return setEstado('erro')
+    const { error } = await supabase.from('health_map_files').insert({ patient_id: pid, enrollment_id: mat.id, moment: momento, file_path: caminho, sent_at: data })
+    if (error) return setEstado('erro')
+    setArquivo(null); setEstado(''); carregar()
+  }
+  async function abrir(path: string) {
+    const { data: d } = await supabase.storage.from('clinico').createSignedUrl(path, 120)
+    if (d?.signedUrl) window.open(d.signedUrl, '_blank', 'noopener')
+  }
+  const falta = (['inicio', 'encerramento'] as const).filter(k => !lista.some(a => a.moment === k))
+  return (
+    <Bloco icone={<Icone tema="mapa" fundo tamanho={36} />} titulo="Mapa em saúde enviado" sub={falta.length ? `Falta enviar: ${falta.map(k => MOMENTO[k].toLowerCase()).join(' e ')}` : 'Início e encerramento enviados'}>
+      <div className="flex flex-col gap-3">
+        {lista.map(a => (
+          <button key={a.id} onClick={() => abrir(a.file_path)} className="text-left flex items-center gap-2 text-corpo link">{MOMENTO[a.moment]} · enviado em {dataBR(a.sent_at)}</button>
+        ))}
+        <div className="painel-tom p-3 flex flex-wrap items-end gap-2">
+          <label className="flex flex-col gap-1 text-meta text-apoio">Momento
+            <select value={momento} onChange={e => setMomento(e.target.value as Anexo['moment'])} className="campo w-auto">{Object.entries(MOMENTO).map(([k, r]) => <option key={k} value={k}>{r}</option>)}</select></label>
+          <label className="flex flex-col gap-1 text-meta text-apoio">Data de envio<input type="date" value={data} onChange={e => setData(e.target.value)} className="campo w-auto" /></label>
+          <label className="flex flex-col gap-1 text-meta text-apoio">Arquivo (PDF ou imagem)<input type="file" accept="application/pdf,image/jpeg,image/png" onChange={e => setArquivo(e.target.files?.[0] ?? null)} className="text-meta" /></label>
+          <Botao tamanho="sm" disabled={!arquivo || estado === 'enviando'} onClick={enviar}>{estado === 'enviando' ? 'Enviando' : 'Enviar à paciente'}</Botao>
+        </div>
+        {estado === 'erro' && <Aviso tipo="erro">Não foi possível enviar. Confira o arquivo (até 15 MB) e tente de novo.</Aviso>}
+        <p className="text-meta text-apoio">A paciente recebe um e-mail e encontra o arquivo no app, em Evolução.</p>
       </div>
     </Bloco>
   )

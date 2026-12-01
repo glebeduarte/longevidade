@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { daPaciente, sairVista, useVista, vistaAtual } from '../lib/vista'
 import { SEL_MATRICULA, modulos, type Matricula } from '../lib/programa'
+import { PrecisoDeAjuda } from '../components/ajuda'
 import { Globe, Mail, CalendarDays, Eye, ClipboardList, MessagesSquare, PlayCircle, SlidersHorizontal, Home, LineChart, LogOut, Menu, MessageCircle, Sun, Users, UserCog, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { can, useAuth, type Perms } from '../auth/AuthProvider'
@@ -39,9 +40,10 @@ export function LayoutApp() {
   const vista = useVista()
   const nav = useNavigate()
   const [semCheckin, setSemCheckin] = useState(false)
+  const [obesidade, setObesidade] = useState(false)
   useEffect(() => {
     daPaciente(supabase.from('enrollments').select(SEL_MATRICULA).eq('status', 'ativa')).order('start_date', { ascending: false }).limit(1).maybeSingle()
-      .then(({ data }) => setSemCheckin(!modulos(data as Matricula | null).checkin))
+      .then(({ data }) => { const md = modulos(data as Matricula | null); setSemCheckin(!md.checkin); setObesidade(md.checkin_versao === 'obesidade-1') })
   }, [vista?.pid])
   const itens = navApp.filter(i => !(semCheckin && i.to === '/app/checkin'))
   return (
@@ -58,7 +60,10 @@ export function LayoutApp() {
       <header className={`sticky ${vista ? 'top-12' : 'top-0'} z-20 bg-fundo border-b border-borda`}>
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
           <Marca />
-          <Iniciais nome={vista ? vista.nome : profile?.full_name ?? profile?.email} className="w-8 h-8 text-[12px]" />
+          <div className="flex items-center gap-2">
+            <PrecisoDeAjuda obesidade={obesidade} />
+            <Iniciais nome={vista ? vista.nome : profile?.full_name ?? profile?.email} className="w-8 h-8 text-[12px] max-sm:!hidden" />
+          </div>
         </div>
       </header>
       <div className="flex-1 pb-24"><div className="max-w-2xl mx-auto"><Outlet /></div></div>

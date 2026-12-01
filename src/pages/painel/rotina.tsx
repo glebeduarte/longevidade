@@ -164,8 +164,8 @@ export function Agenda() {
 }
 
 /** Biblioteca de vídeos da paciente: criar, editar, capa, ordem, ativar e excluir. */
-type FormVideo = { id?: string; title: string; description: string; url: string; duration_min: string; thumbnail_url: string }
-const VAZIO: FormVideo = { title: '', description: '', url: '', duration_min: '', thumbnail_url: '' }
+type FormVideo = { id?: string; title: string; description: string; url: string; duration_min: string; thumbnail_url: string; line_id: string; fase: string; body: string }
+const VAZIO: FormVideo = { title: '', description: '', url: '', duration_min: '', thumbnail_url: '', line_id: '', fase: '', body: '' }
 
 async function enviarArquivo(arquivo: File, pasta: 'capas' | 'arquivos') {
   const ext = (arquivo.name.split('.').pop() || 'bin').toLowerCase()
@@ -175,21 +175,24 @@ async function enviarArquivo(arquivo: File, pasta: 'capas' | 'arquivos') {
   return supabase.storage.from('videos').getPublicUrl(caminho).data.publicUrl
 }
 
+const FASES: Record<string, string> = { mes1: 'Mês 1', meses2_3: 'Meses 2 e 3', final_ativa: 'Fim da fase ativa', manutencao: 'Manutenção', medicacao: 'Com remédio injetável' }
+
 export function Videos() {
   const [lista, setLista] = useState<Video[]>([])
   const [form, setForm] = useState<FormVideo>(VAZIO)
   const [enviando, setEnviando] = useState<'' | 'capa' | 'video'>('')
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
+  const [linhas, setLinhas] = useState<Array<{ id: string; name: string }>>([])
   const carregar = () => supabase.from('videos').select('*').order('sort').then(({ data }) => setLista((data as Video[]) ?? []))
-  useEffect(() => { carregar() }, [])
+  useEffect(() => { carregar(); supabase.from('program_lines').select('id, name').order('sort').then(({ data }) => setLinhas(data ?? [])) }, [])
 
   const editando = Boolean(form.id)
-  const previa = capa({ url: form.url, thumbnail_url: form.thumbnail_url || null })
+  const previa = capa({ url: form.url || null, thumbnail_url: form.thumbnail_url || null })
 
   function editar(v: Video) {
     setErro('')
-    setForm({ id: v.id, title: v.title, description: v.description ?? '', url: v.url, duration_min: v.duration_min ? String(v.duration_min) : '', thumbnail_url: v.thumbnail_url ?? '' })
+    setForm({ id: v.id, title: v.title, description: v.description ?? '', url: v.url ?? '', duration_min: v.duration_min ? String(v.duration_min) : '', thumbnail_url: v.thumbnail_url ?? '', line_id: v.line_id ?? '', fase: v.fase ?? '', body: v.body ?? '' })
     document.getElementById('v-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
@@ -205,7 +208,8 @@ export function Videos() {
 
   async function salvar() {
     setSalvando(true); setErro('')
-    const dados = { title: form.title.trim(), description: form.description.trim() || null, url: form.url.trim(), duration_min: Number(form.duration_min) || null, thumbnail_url: form.thumbnail_url.trim() || null, updated_at: new Date().toISOString() }
+    const dados = { title: form.title.trim(), description: form.description.trim() || null, url: form.url.trim() || null, duration_min: Number(form.duration_min) || null, thumbnail_url: form.thumbnail_url.trim() || null,
+      line_id: form.line_id || null, fase: form.fase || null, body: form.body.trim() || null, updated_at: new Date().toISOString() }
     const { error } = form.id
       ? await supabase.from('videos').update(dados).eq('id', form.id)
       : await supabase.from('videos').insert({ ...dados, sort: lista.length + 1 })
@@ -233,8 +237,8 @@ export function Videos() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Titulo sub="Os vídeos ativos aparecem no início do app da paciente, com a capa. Aceita links do YouTube, Vimeo ou arquivo de vídeo enviado aqui.">Vídeos de orientação</Titulo>
-      {lista.some(v => v.url.includes('exemplo.com')) && <Aviso>Os vídeos com endereço exemplo.com são de demonstração. Clique em Editar para trocar pelo link real e pela capa.</Aviso>}
+      <Titulo sub="Os conteúdos ativos aparecem no início do app. Aceita links do YouTube ou Vimeo, arquivo de vídeo ou áudio, ou só texto. Escolha o programa e, nos programas por fase, quando liberar. Todos os textos são escritos ou aprovados pela Dra. Bartira.">Conteúdos de orientação</Titulo>
+      {lista.some(v => v.url?.includes('exemplo.com')) && <Aviso>Os vídeos com endereço exemplo.com são de demonstração. Clique em Editar para trocar pelo link real e pela capa.</Aviso>}
       <div className="grid lg:grid-cols-12 gap-4 items-start">
         <Bloco className="lg:col-span-7" icone={<Icone tema="video" fundo tamanho={36} />} titulo="Biblioteca" sub={`${lista.filter(v => v.active).length} ativos de ${lista.length}`} semPad>
           {lista.length === 0 ? <div className="p-5"><Vazio titulo="Nenhum vídeo cadastrado" /></div> : (
@@ -247,13 +251,13 @@ export function Videos() {
               </div>
               <div className={`flex-1 min-w-0 ${v.active ? '' : 'opacity-55'}`}>
                 <p className="text-corpo font-medium truncate">{v.title}</p>
-                <p className="text-meta text-apoio truncate">{v.active ? '' : 'Desativado · '}{v.description}{v.duration_min ? ` · ${v.duration_min} min` : ''}</p>
+                <p className="text-meta text-apoio truncate">{v.active ? '' : 'Desativado · '}{[linhas.find(l => l.id === v.line_id)?.name, v.fase ? FASES[v.fase] : null, !v.url ? 'texto' : null].filter(Boolean).join(' · ')}{(v.line_id || v.fase || !v.url) ? ' · ' : ''}{v.description}{v.duration_min ? ` · ${v.duration_min} min` : ''}</p>
               </div>
               <div className="flex flex-col">
                 <button onClick={() => mover(i, -1)} disabled={i === 0} aria-label={`Subir ${v.title}`} className="w-7 h-6 grid place-items-center rounded text-apoio hover:bg-tom disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
                 <button onClick={() => mover(i, 1)} disabled={i === lista.length - 1} aria-label={`Descer ${v.title}`} className="w-7 h-6 grid place-items-center rounded text-apoio hover:bg-tom disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
               </div>
-              <a href={v.url} target="_blank" rel="noopener noreferrer" className="w-8 h-8 grid place-items-center rounded text-apoio hover:bg-tom" aria-label={`Abrir ${v.title}`}><ExternalLink className="w-4 h-4" /></a>
+              {v.url && <a href={v.url} target="_blank" rel="noopener noreferrer" className="w-8 h-8 grid place-items-center rounded text-apoio hover:bg-tom" aria-label={`Abrir ${v.title}`}><ExternalLink className="w-4 h-4" /></a>}
               <Botao tamanho="sm" variante="linha" onClick={() => editar(v)}><Pencil className="w-4 h-4" />Editar</Botao>
               <Botao tamanho="sm" variante="suave" onClick={() => alternar(v)}>{v.active ? 'Desativar' : 'Ativar'}</Botao>
               <button onClick={() => excluir(v)} aria-label={`Excluir ${v.title}`} className="w-8 h-8 grid place-items-center rounded text-apoio hover:bg-tom hover:text-terracota"><Trash2 className="w-4 h-4" /></button>
@@ -284,11 +288,19 @@ export function Videos() {
               <Upload className="w-4 h-4" />{enviando === 'video' ? 'Enviando o vídeo' : 'Ou enviar arquivo de vídeo'}
               <input type="file" accept="video/mp4,video/webm,video/quicktime" className="sr-only" disabled={!!enviando} onChange={e => { subir(e.target.files?.[0], 'video'); e.target.value = '' }} />
             </label>
+            <label className="flex flex-col gap-1.5"><span className="text-corpo font-medium">Texto (até uma tela)</span>
+              <textarea rows={5} value={form.body} onChange={e => setForm({ ...form, body: e.target.value })} className="campo" placeholder="Para conteúdo só em texto, deixe o link vazio" /></label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex flex-col gap-1.5"><span className="text-corpo font-medium">Programa</span>
+                <select value={form.line_id} onChange={e => setForm({ ...form, line_id: e.target.value })} className="campo"><option value="">Todos</option>{linhas.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
+              <label className="flex flex-col gap-1.5"><span className="text-corpo font-medium">Liberar em</span>
+                <select value={form.fase} onChange={e => setForm({ ...form, fase: e.target.value })} className="campo"><option value="">Sempre</option>{Object.entries(FASES).map(([k, r]) => <option key={k} value={k}>{r}</option>)}</select></label>
+            </div>
             <Campo id="v-d" label="Descrição curta" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
             <Campo id="v-m" label="Duração em minutos" inputMode="numeric" value={form.duration_min} onChange={e => setForm({ ...form, duration_min: e.target.value.replace(/\D/g, '') })} />
             {erro && <p className="text-meta text-terracota">{erro}</p>}
             <div className="flex gap-2">
-              <Botao onClick={salvar} disabled={salvando || !!enviando || !form.title.trim() || !form.url.trim()}>{editando ? <><Check className="w-4 h-4" />Salvar alterações</> : <><Plus className="w-4 h-4" />Adicionar</>}</Botao>
+              <Botao onClick={salvar} disabled={salvando || !!enviando || !form.title.trim() || (!form.url.trim() && !form.body.trim())}>{editando ? <><Check className="w-4 h-4" />Salvar alterações</> : <><Plus className="w-4 h-4" />Adicionar</>}</Botao>
               {editando && <Botao variante="suave" onClick={() => { setForm(VAZIO); setErro('') }}>Cancelar</Botao>}
             </div>
           </div>

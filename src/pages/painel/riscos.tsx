@@ -7,12 +7,12 @@ import { Icone, degrade, type Tema } from '../../components/icones'
 import { NIVEL, dataBR, type Nivel } from '../../lib/faixas'
 import { FATORES_VAZIO, calculados, fmt, idadeEm, ultimas, type Fatores, type Medida } from '../../lib/clinica'
 import {
-  AJUSTES_FRAX, ALIMENTOS, CORTE_PREENSAO, ROTULO_TEV, ajustarFrax, ckdEpi2021, fib4, calcio, classeAscvd, foraDosLimites, metaCalcio, mgDia, preensao, prevent, triagemTev,
+  AJUSTES_FRAX, ALIMENTOS, CORTE_PREENSAO, ROTULO_TEV, ajustarFrax, ckdEpi2021, fli, fib4, calcio, classeAscvd, foraDosLimites, metaCalcio, mgDia, preensao, prevent, triagemTev,
   type EntradaPrevent, type EntradaTev, type ItemCalcio, type NivelTev,
 } from '../../lib/riscos'
 import { ETNIAS_GAIL, LIMIAR_GAIL_5, SUBGRUPOS_GAIL, gail, type EntradaGail, type EtniaGail, type SubGail } from '../../lib/gail'
 
-type Tipo = 'prevent' | 'frax' | 'tev' | 'preensao' | 'calcio' | 'gail' | 'fib4' | 'ckd'
+type Tipo = 'prevent' | 'frax' | 'tev' | 'preensao' | 'calcio' | 'gail' | 'fib4' | 'ckd' | 'fli' | 'kfre' | 'sl30' | 'flex' | 'equilibrio' | 'tc6m' | 'resp'
 type Avaliacao = { id: string; kind: Tipo; inputs: Record<string, unknown>; result: Record<string, unknown>; resumo: string | null; nivel: Nivel | null; created_at: string }
 type Contexto = { idade: number | null; sexo: 'F' | 'M'; v: (c: string) => number | undefined; imc?: number; tfg?: number; f: Fatores; ant?: Record<string, unknown> }
 
@@ -26,7 +26,7 @@ function comAnterior<T extends object>(base: T, ant: Record<string, unknown> | u
 }
 
 /** Exames digitados nos cálculos que vão para a ficha quando diferem do último registro. */
-const EXAMES_DOS_CALCULOS: Array<[string, string]> = [['pas', 'pas'], ['ct', 'ct'], ['hdl', 'hdl'], ['peso', 'peso'], ['altura', 'altura'], ['tgo', 'tgo'], ['tgp', 'tgp'], ['plaquetas', 'plaquetas'], ['creatinina', 'creatinina']]
+const EXAMES_DOS_CALCULOS: Array<[string, string]> = [['pas', 'pas'], ['ct', 'ct'], ['hdl', 'hdl'], ['peso', 'peso'], ['altura', 'altura'], ['tgo', 'tgo'], ['tgp', 'tgp'], ['plaquetas', 'plaquetas'], ['creatinina', 'creatinina'], ['rac', 'rac'], ['tg', 'tg'], ['ggt', 'ggt'], ['cintura', 'cintura']]
 
 const campo = 'w-full rounded-md border border-controle bg-folha px-3 text-corpo focus:outline-none focus:border-cafe min-h-[40px]'
 const pct = (x: number, casas = 1) => `${fmt(x * 100, casas)}%`
@@ -41,6 +41,13 @@ const MODULOS: Array<{ k: Tipo; titulo: string; sub: string; tema: Tema }> = [
   { k: 'fib4', titulo: 'Fibrose hepática · FIB-4', sub: 'Idade, TGO, TGP e plaquetas', tema: 'figado' },
   { k: 'ckd', titulo: 'Função renal · CKD-EPI 2021', sub: 'TFG estimada pela creatinina, sem raça', tema: 'rins' },
   { k: 'calcio', titulo: 'Cálcio na alimentação', sub: 'Consumo habitual em mg por dia', tema: 'alimentacao' },
+  { k: 'fli', titulo: 'Esteatose · FLI', sub: 'Triglicerídeos, IMC, GGT e cintura', tema: 'figado' },
+  { k: 'kfre', titulo: 'Risco de falência renal · KFRE', sub: 'Registro de resultado externo', tema: 'rins' },
+  { k: 'sl30', titulo: 'Sentar e levantar em 30 segundos', sub: 'Teste físico', tema: 'forca' },
+  { k: 'flex', titulo: 'Flexibilidade · sentar e alcançar', sub: 'Teste físico', tema: 'atividade' },
+  { k: 'equilibrio', titulo: 'Equilíbrio', sub: 'Apoio unipodal ou quatro estágios', tema: 'atividade' },
+  { k: 'tc6m', titulo: 'Caminhada de seis minutos', sub: 'Quando indicada', tema: 'atividade' },
+  { k: 'resp', titulo: 'Espirometria ou ergoespirometria', sub: 'Resultado do laudo', tema: 'exame' },
 ]
 
 export function AbaRiscos({ pid, nascimento, calculos }: { pid: string; nascimento: string | null; calculos?: string[] }) {
@@ -113,6 +120,8 @@ export function AbaRiscos({ pid, nascimento, calculos }: { pid: string; nascimen
                     {m.k === 'gail' && <FormGail ctx={ctx} salvar={salvar} />}
                     {m.k === 'fib4' && <FormFib4 ctx={ctx} salvar={salvar} />}
                     {m.k === 'ckd' && <FormCkd ctx={ctx} salvar={salvar} />}
+                    {m.k === 'fli' && <FormFli ctx={ctx} salvar={salvar} />}
+                    {m.k in REGISTROS && <FormRegistro k={m.k as keyof typeof REGISTROS} ctx={ctx} salvar={salvar} />}
                     <Botao variante="texto" onClick={() => setAberto(null)} className="self-start"><X className="w-4 h-4" />Cancelar</Botao>
                   </div>
                 ) })()}
@@ -210,7 +219,7 @@ function FormPrevent({ ctx, salvar }: { ctx: Contexto; salvar: Salvar }) {
       <SimNao rotulo="Usa estatina ou hipolipemiante" valor={!!e.estatina} onChange={set('estatina')} />
       <SimNao rotulo="Usa anti-hipertensivo" valor={!!e.antiHas} onChange={set('antiHas')} />
     </div>
-    {faltam.length > 0 && <p className="text-meta text-terracota">Fora da faixa do modelo ou faltando: {faltam.join(', ')}.</p>}
+    {faltam.length > 0 && <p className="text-meta text-terracota">Não aplicável pela faixa validada, ou dado faltando: {faltam.join(', ')}. O cálculo não é feito fora da faixa da ferramenta oficial; os valores não são ajustados. Use só em prevenção primária, sem doença cardiovascular conhecida.</p>}
     {r && cls && (
       <Resultado nivel={cls.nivel}>
         <p className="text-[15px]"><b>ASCVD em 10 anos: {pct(r.dez.ascvd)}</b> · {cls.rotulo}</p>
@@ -232,7 +241,7 @@ function FormFib4({ ctx, salvar }: { ctx: Contexto; salvar: Salvar }) {
   const ok = !!(e.idade && e.tgo && e.tgp && e.plaquetas)
   const r = ok ? fib4(e.idade!, e.tgo!, e.tgp!, e.plaquetas!) : null
   return (<>
-    <p className="text-meta text-apoio">Preenchido com os últimos exames. Plaquetas em mil/mm³ (10⁹/L). Para doença hepática gordurosa e hepatites virais; não use em hepatite aguda.</p>
+    <p className="text-meta text-apoio">Preenchido com os últimos exames. Plaquetas em mil/mm³ (10⁹/L). Para doença hepática gordurosa e hepatites virais; não use em doença aguda. Abaixo de 35 anos a acurácia é baixa. Resultado alterado pede avaliação, sem pedido automático de exame.</p>
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
       <Num rotulo="Idade" valor={e.idade} onChange={set('idade')} sufixo="anos" />
       <Num rotulo="TGO (AST)" valor={e.tgo} onChange={set('tgo')} sufixo="U/L" />
@@ -250,26 +259,93 @@ function FormFib4({ ctx, salvar }: { ctx: Contexto; salvar: Salvar }) {
   </>)
 }
 
+// ---------- FLI ----------
+function FormFli({ ctx, salvar }: { ctx: Contexto; salvar: Salvar }) {
+  const [e, setE] = useState(() => comAnterior({ tg: ctx.v('tg'), imc: ctx.imc ? Math.round(ctx.imc * 10) / 10 : undefined, ggt: ctx.v('ggt'), cintura: ctx.v('cintura') },
+    ctx.ant, ['tg', 'imc', 'ggt', 'cintura']))
+  const set = (k: keyof typeof e) => (v: number | undefined) => setE({ ...e, [k]: v })
+  const r = e.tg && e.imc && e.ggt && e.cintura ? fli(e.tg, e.imc, e.ggt, e.cintura) : null
+  return (<>
+    <p className="text-meta text-apoio">Preenchido com os últimos exames e medidas. O índice estima probabilidade de esteatose; não informa porcentagem de gordura e não substitui investigação clínica ou imagem.</p>
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <Num rotulo="Triglicerídeos" valor={e.tg} onChange={set('tg')} sufixo="mg/dL" />
+      <Num rotulo="IMC" valor={e.imc} onChange={set('imc')} sufixo="kg/m²" />
+      <Num rotulo="GGT" valor={e.ggt} onChange={set('ggt')} sufixo="U/L" />
+      <Num rotulo="Cintura" valor={e.cintura} onChange={set('cintura')} sufixo="cm" />
+    </div>
+    {r && <Resultado nivel={r.nivel}><p className="text-[15px]"><b>FLI {fmt(r.valor, 0)}</b> · {r.rotulo}</p>
+      <p className="text-meta text-apoio mt-2">Cortes: abaixo de 30 baixa probabilidade; 30 a menos de 60 indeterminado; 60 ou mais maior probabilidade. Bedogni 2006.</p></Resultado>}
+    <BotaoSalvar disabled={!r} onClick={() => salvar('fli', e, r!, `FLI ${fmt(r!.valor, 0)} · ${r!.rotulo.toLowerCase()}`, r!.nivel)} />
+  </>)
+}
+
+// ---------- KFRE e testes físicos: registro com protocolo, sem classificação automática ----------
+type CampoReg = [string, string, 'num' | 'txt' | 'sn' | string[], string?]
+const REGISTROS: Record<'kfre' | 'sl30' | 'flex' | 'equilibrio' | 'tc6m' | 'resp', { aviso: string; campos: CampoReg[]; resumo: (v: Record<string, unknown>) => string }> = {
+  kfre: { aviso: 'Só para adultos com DRC G3 a G5 confirmada (cronicidade de pelo menos três meses). Até a médica definir a versão e a calibração, registre o resultado calculado em ferramenta externa, com a fonte.',
+    campos: [['tfg', 'TFGe', 'num', 'mL/min'], ['rac', 'Albumina/creatinina urinária', 'num', 'mg/g'], ['r2', 'Risco em 2 anos', 'num', '%'], ['r5', 'Risco em 5 anos', 'num', '%'], ['fonte', 'Fonte e versão da equação', 'txt']],
+    resumo: v => `KFRE 2 anos ${v.r2 ?? '?'}% · 5 anos ${v.r5 ?? '?'}% (${v.fonte || 'fonte não informada'})` },
+  sl30: { aviso: 'Antes do teste, confira segurança clínica e limitações. Normas por idade e sexo; registre adaptações e não aplique cortes incompatíveis.',
+    campos: [['reps', 'Repetições', 'num'], ['cadeira', 'Altura da cadeira', 'num', 'cm'], ['bracos', 'Usou apoio dos braços', 'sn'], ['interrompeu', 'Interrompeu o teste', 'sn'], ['sintomas', 'Sintomas e adaptações', 'txt']],
+    resumo: v => `Sentar e levantar 30 s: ${v.reps ?? '?'} repetições${v.bracos ? ', com apoio dos braços' : ''}` },
+  flex: { aviso: 'Compare sempre pelo mesmo protocolo. Não há classificação universal.',
+    campos: [['cm', 'Resultado', 'num', 'cm'], ['zero', 'Ponto zero', 'txt'], ['equip', 'Equipamento', 'txt'], ['limites', 'Limitações', 'txt']],
+    resumo: v => `Sentar e alcançar: ${v.cm ?? '?'} cm` },
+  equilibrio: { aviso: 'Use referências compatíveis com a idade. As do STEADI são para pessoas idosas.',
+    campos: [['tipo', 'Teste', ['Apoio unipodal', 'Quatro estágios']], ['lado', 'Lado', ['Direito', 'Esquerdo', 'Não se aplica']], ['olhos', 'Olhos', ['Abertos', 'Fechados']], ['tempo', 'Tempo', 'num', 's'], ['apoio', 'Precisou de apoio', 'sn'], ['obs', 'Interrupção e observações', 'txt']],
+    resumo: v => `Equilíbrio (${v.tipo ?? 'teste'}${v.lado && v.lado !== 'Não se aplica' ? `, ${String(v.lado).toLowerCase()}` : ''}, olhos ${String(v.olhos ?? '').toLowerCase()}): ${v.tempo ?? '?'} s` },
+  tc6m: { aviso: 'Preserve as condições do protocolo e a referência escolhida. Não estime VO₂ por regra improvisada.',
+    campos: [['dist', 'Distância', 'num', 'm'], ['percurso', 'Percurso', 'num', 'm'], ['pausas', 'Pausas', 'num'], ['fc0', 'FC inicial', 'num', 'bpm'], ['fc1', 'FC final', 'num', 'bpm'], ['sat0', 'SpO₂ inicial', 'num', '%'], ['sat1', 'SpO₂ final', 'num', '%'], ['sintomas', 'Sintomas', 'txt']],
+    resumo: v => `Caminhada de 6 minutos: ${v.dist ?? '?'} m${v.pausas ? `, ${v.pausas} pausa(s)` : ''}` },
+  resp: { aviso: 'Exame pedido pela médica; nunca disparado por pontuação isolada.',
+    campos: [['tipo', 'Exame', ['Espirometria', 'Ergoespirometria']], ['vo2', 'VO₂ pico (se houver)', 'num', 'mL/kg/min'], ['laudo', 'Resumo do laudo', 'txt']],
+    resumo: v => `${v.tipo ?? 'Exame respiratório'}${v.vo2 ? `: VO₂ ${v.vo2}` : ''}${v.laudo ? ` · ${String(v.laudo).slice(0, 80)}` : ''}` },
+}
+
+function FormRegistro({ k, ctx, salvar }: { k: keyof typeof REGISTROS; ctx: Contexto; salvar: Salvar }) {
+  const def = REGISTROS[k]
+  const [v, setV] = useState<Record<string, unknown>>(() => ({ ...(k === 'kfre' && ctx.tfg ? { tfg: Math.round(ctx.tfg) } : {}), ...(k === 'kfre' && ctx.v('rac') ? { rac: ctx.v('rac') } : {}) }))
+  const preenchido = def.campos.some(([c, , t]) => t !== 'sn' && v[c] != null && v[c] !== '')
+  return (<>
+    <p className="text-meta text-apoio">{def.aviso}</p>
+    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      {def.campos.filter(([, , t]) => t === 'num').map(([c, r, , suf]) => <Num key={c} rotulo={r} sufixo={suf} valor={v[c] as number | undefined} onChange={x => setV({ ...v, [c]: x })} />)}
+    </div>
+    {def.campos.filter(([, , t]) => Array.isArray(t)).map(([c, r, t]) => (
+      <Opcoes key={c} rotulo={r} valor={(v[c] as string) ?? ''} opcoes={(t as string[]).map(o => [o, o] as [string, string])} onChange={x => setV({ ...v, [c]: x })} />
+    ))}
+    {def.campos.filter(([, , t]) => t === 'sn').map(([c, r]) => <SimNao key={c} rotulo={r} valor={!!v[c]} onChange={x => setV({ ...v, [c]: x })} />)}
+    {def.campos.filter(([, , t]) => t === 'txt').map(([c, r]) => (
+      <label key={c} className="flex flex-col gap-1 text-meta text-apoio">{r}<input value={(v[c] as string) ?? ''} onChange={e => setV({ ...v, [c]: e.target.value })} className={campo} /></label>
+    ))}
+    <BotaoSalvar disabled={!preenchido} onClick={() => salvar(k, v, v, def.resumo(v), null)} />
+  </>)
+}
+
 // ---------- CKD-EPI 2021 ----------
 function FormCkd({ ctx, salvar }: { ctx: Contexto; salvar: Salvar }) {
-  const [e, setE] = useState(() => comAnterior({ sexo: ctx.sexo as 'F' | 'M', idade: ctx.idade ?? undefined as number | undefined, creatinina: ctx.v('creatinina') },
-    ctx.ant, ['idade', 'creatinina']))
+  const [e, setE] = useState(() => comAnterior({ sexo: ctx.sexo as 'F' | 'M', idade: ctx.idade ?? undefined as number | undefined, creatinina: ctx.v('creatinina'), rac: ctx.v('rac') },
+    ctx.ant, ['idade', 'creatinina', 'rac']))
   const ok = !!(e.idade && e.creatinina)
-  const r = ok ? ckdEpi2021(e.sexo, e.idade!, e.creatinina!) : null
+  const r0 = ok ? ckdEpi2021(e.sexo, e.idade!, e.creatinina!) : null
+  const a = e.rac == null ? null : e.rac < 30 ? 'A1' : e.rac <= 300 ? 'A2' : 'A3'
+  const r = r0 ? { ...r0, rac: e.rac ?? null, albuminuria: a } : null
   return (<>
     <p className="text-meta text-apoio">Equação CKD-EPI 2021, sem o fator raça, como recomenda a SBN. Creatinina sérica em mg/dL. Não vale para insuficiência renal aguda, gestação ou massa muscular muito fora do habitual.</p>
     <div className="grid grid-cols-2 gap-3">
       <Num rotulo="Idade" valor={e.idade} onChange={v => setE({ ...e, idade: v })} sufixo="anos" />
       <Num rotulo="Creatinina" valor={e.creatinina} onChange={v => setE({ ...e, creatinina: v })} sufixo="mg/dL" />
+      <Num rotulo="Albumina/creatinina urinária (opcional)" valor={e.rac} onChange={v => setE({ ...e, rac: v })} sufixo="mg/g" />
     </div>
     <Opcoes rotulo="Sexo" valor={e.sexo} opcoes={[['F', 'Feminino'], ['M', 'Masculino']]} onChange={v => setE({ ...e, sexo: v })} />
     {r && (
       <Resultado nivel={r.nivel}>
-        <p className="text-[15px]"><b>TFG {fmt(r.tfg, 0)} mL/min/1,73m²</b> · {r.estagio}, {r.rotulo.toLowerCase()}</p>
+        <p className="text-[15px]"><b>TFG {fmt(r.tfg, 0)} mL/min/1,73m²</b> · {r.estagio}, {r.rotulo.toLowerCase()}{a ? ` · albuminúria ${a}` : ''}</p>
+        {a && <p className="text-meta text-apoio mt-1">Albuminúria KDIGO: A1 abaixo de 30, A2 de 30 a 300, A3 acima de 300 mg/g. Um único exame não confirma doença renal crônica.</p>}
         <p className="text-meta text-apoio mt-2">Estágios KDIGO: G1 ≥90, G2 60 a 89, G3a 45 a 59, G3b 30 a 44, G4 15 a 29, G5 &lt;15. Classificar doença renal crônica pede alteração por mais de 3 meses e, abaixo de 60, vale considerar albuminúria e cistatina C.</p>
       </Resultado>
     )}
-    <BotaoSalvar disabled={!r} onClick={() => salvar('ckd', e, r!, `TFG ${fmt(r!.tfg, 0)} mL/min/1,73m² · ${r!.estagio}, ${r!.rotulo.toLowerCase()}`, r!.nivel)} />
+    <BotaoSalvar disabled={!r} onClick={() => salvar('ckd', e, r!, `TFG ${fmt(r!.tfg, 0)} mL/min/1,73m² · ${r!.estagio}, ${r!.rotulo.toLowerCase()}${a ? ` · ${a}` : ''}`, r!.nivel)} />
   </>)
 }
 

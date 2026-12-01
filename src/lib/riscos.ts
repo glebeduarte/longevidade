@@ -160,7 +160,8 @@ export function fib4(idade: number, ast: number, alt: number, plaquetas: number)
   const valor = (idade * ast) / (plaquetas * Math.sqrt(alt))
   const corteBaixo = idade >= 65 ? 2.0 : 1.3
   const classe: { rotulo: string; nivel: 'otimo' | 'atencao' | 'ruim'; texto: string } =
-    valor < corteBaixo ? { rotulo: 'Baixo risco de fibrose avançada', nivel: 'otimo', texto: 'Valor preditivo negativo alto. Repetir em 2 a 3 anos se houver fator de risco.' }
+    idade < 35 && valor <= 2.67 ? { rotulo: 'Baixa acurácia abaixo de 35 anos', nivel: 'atencao', texto: 'O FIB-4 tem baixa acurácia abaixo de 35 anos. Não atribuir baixo risco automaticamente; avaliar no contexto clínico.' }
+    : valor < corteBaixo ? { rotulo: 'Baixo risco de fibrose avançada', nivel: 'otimo', texto: 'Valor preditivo negativo alto. Repetir em 2 a 3 anos se houver fator de risco.' }
     : valor <= 2.67 ? { rotulo: 'Indeterminado', nivel: 'atencao', texto: 'Considerar elastografia hepática (ou ELF) para definir o risco.' }
     : { rotulo: 'Alto risco de fibrose avançada', nivel: 'ruim', texto: 'Considerar elastografia e encaminhamento à hepatologia.' }
   return { valor, corteBaixo, ...classe }
@@ -176,4 +177,15 @@ export function ckdEpi2021(sexo: 'F' | 'M', idade: number, creatinina: number) {
   ]
   const [, estagio, rotulo, nivel] = G.find(([c]) => tfg >= c) ?? G[5]
   return { tfg, estagio, rotulo, nivel }
+}
+
+/** Fatty Liver Index (Bedogni 2006). TG em mg/dL, GGT em U/L, cintura em cm. Não informa porcentagem de gordura. */
+export function fli(tg: number, imc: number, ggt: number, cintura: number) {
+  const y = 0.953 * Math.log(tg) + 0.139 * imc + 0.718 * Math.log(ggt) + 0.053 * cintura - 15.745
+  const valor = (Math.exp(y) / (1 + Math.exp(y))) * 100
+  const classe: { rotulo: string; nivel: 'otimo' | 'atencao' | 'ruim' } =
+    valor < 30 ? { rotulo: 'Baixa probabilidade de esteatose', nivel: 'otimo' }
+    : valor < 60 ? { rotulo: 'Indeterminado', nivel: 'atencao' }
+    : { rotulo: 'Maior probabilidade de esteatose', nivel: 'ruim' }
+  return { valor, ...classe }
 }

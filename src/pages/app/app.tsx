@@ -6,10 +6,11 @@ import { useAuth } from '../../auth/AuthProvider'
 import { supabase } from '../../lib/supabase'
 import { Borboleta, Botao } from '../../components/ui'
 import { usePendentes } from './questionarios'
+import { MinhaSemana } from './minha-semana'
 import { dataBR } from '../../lib/faixas'
 import { fmt, type Medida } from '../../lib/clinica'
 import {
-  LOCAL, SEL_MATRICULA, dataHora, dataLonga, embed, hojeISO, mesDoPrograma, modulos, nomePrograma,
+  LOCAL, SEL_MATRICULA, dataHora, dataLonga, dia, embed, fase, hojeISO, mesDoPrograma, modulos, nomePrograma,
   type Checkin, type Encontro, type Matricula, type Protocolo, type Video, capa,
 } from '../../lib/programa'
 import { ListaProtocolo } from '../painel/programa'
@@ -53,7 +54,13 @@ export function Inicio() {
   const [videos, setVideos] = useState<Video[]>([])
   const [tocando, setTocando] = useState<Video | null>(null)
   const trilho = useRef<HTMLDivElement>(null)
-  useEffect(() => { supabase.from('videos').select('*').eq('active', true).order('sort').then(({ data }) => setVideos((data as Video[]) ?? [])) }, [])
+  const [todosVideos, setTodosVideos] = useState<Video[]>([])
+  const [glp1, setGlp1] = useState(false)
+  useEffect(() => {
+    supabase.from('videos').select('*').eq('active', true).order('sort').then(({ data }) => setTodosVideos((data as Video[]) ?? []))
+    supabase.rpc('meus_tratamentos', { pid: vista?.pid ?? null }).then(({ data }) => data && setGlp1(!!(data as { glp1: boolean }).glp1))
+  }, [])
+  useEffect(() => setVideos(conteudosLiberados(todosVideos, m, glp1)), [todosVideos, m, glp1])
 
   const nome = (vista ? vista.nome : profile?.full_name)?.split(' ')[0]
   const prog = m ? mesDoPrograma(m) : null
@@ -111,12 +118,14 @@ export function Inicio() {
         </div>
       </div>
 
+      {md.metas && <MinhaSemana />}
+
       {videos.length > 0 && (
         <section className="flex flex-col gap-3" aria-labelledby="t-videos">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 id="t-videos" className="titulo-bloco">Vídeos para lembrar</h2>
-              <span className="text-meta text-apoio">{videos.length} vídeos curtos</span>
+              <h2 id="t-videos" className="titulo-bloco">{md.conteudo_por_fase ? 'Para esta fase' : 'Vídeos para lembrar'}</h2>
+              <span className="text-meta text-apoio">{videos.length} {md.conteudo_por_fase ? 'conteúdos curtos' : 'vídeos curtos'}</span>
             </div>
             {videos.length > 1 && (
               <div className="flex gap-2">
@@ -172,8 +181,23 @@ function AvisoResposta({ c, vista, aoLer }: { c: Checkin; vista: boolean; aoLer:
   )
 }
 
+/** Conteúdos do programa: os gerais e os do programa da paciente; nos programas por fase, libera conforme o mês e o tratamento. */
+function conteudosLiberados(lista: Video[], m: Matricula | null | undefined, glp1: boolean) {
+  const linha = m?.programs?.line_id ?? null
+  const porFase = modulos(m).conteudo_por_fase
+  const mes = m ? mesDoPrograma(m).mes : 0
+  const f = m ? fase(m) : null
+  const diasAteFim = m?.active_end_date ? (dia(m.active_end_date).getTime() - Date.now()) / 864e5 : Infinity
+  const liberadas = new Set<string>(['mes1'])
+  if (mes >= 2) liberadas.add('meses2_3')
+  if (diasAteFim <= 45) liberadas.add('final_ativa')
+  if (f?.fase === 'manutencao') liberadas.add('manutencao')
+  if (glp1) liberadas.add('medicacao')
+  return lista.filter(v => (!v.line_id || v.line_id === linha) && (!v.fase || (porFase && liberadas.has(v.fase))))
+}
+
 function Player({ v, aoFechar }: { v: Video; aoFechar: () => void }) {
-  const src = embed(v.url)
+  const src = v.url ? embed(v.url) : null
   return (
     <div className="fixed inset-0 z-50 bg-texto/80 flex flex-col justify-center p-4" role="dialog" aria-modal="true" aria-label={v.title}>
       <div className="max-w-2xl w-full mx-auto bg-fundo rounded-xl overflow-hidden">
@@ -181,11 +205,13 @@ function Player({ v, aoFechar }: { v: Video; aoFechar: () => void }) {
           <div className="flex-1"><p className="titulo-bloco">{v.title}</p>{v.description && <p className="text-meta text-apoio mt-0.5">{v.description}</p>}</div>
           <button onClick={aoFechar} aria-label="Fechar" className="w-10 h-10 -mr-2 -mt-1 grid place-items-center rounded hover:bg-tom"><X className="w-5 h-5" /></button>
         </div>
-        <div className="aspect-video bg-texto">
+        {!v.url ? <div className="px-4 pb-5 text-[16px] leading-relaxed whitespace-pre-line">{v.body}</div> : <div className="aspect-video bg-texto">
           {src ? <iframe src={src} title={v.title} className="w-full h-full" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />
             : /\.(mp4|webm|mov)(\?|$)/i.test(v.url) ? <video src={v.url} poster={capa(v) ?? undefined} controls playsInline className="w-full h-full" />
+            : /\.(mp3|m4a|ogg|wav)(\?|$)/i.test(v.url) ? <div className="w-full h-full grid place-items-center p-6"><audio src={v.url} controls className="w-full" /></div>
             : <div className="w-full h-full grid place-items-center p-6 text-center"><a href={v.url} target="_blank" rel="noopener noreferrer" className="text-creme underline underline-offset-4">Abrir o vídeo</a></div>}
-        </div>
+        </div>}
+        {v.url && v.body && <p className="px-4 py-4 text-corpo leading-relaxed whitespace-pre-line">{v.body}</p>}
       </div>
     </div>
   )
@@ -266,9 +292,21 @@ export function Evolucao() {
   const [med, setMed] = useState<Medida[]>([])
   const [mapas, setMapas] = useState<Array<{ id: string; finished_at: string; snapshot: Relatorio; recommendations: Record<string, string>; summary: string | null }>>([])
   const [ver, setVer] = useState<string | null>(null)
-  const { encontros } = usePrograma()
+  const { m, encontros, carregar } = usePrograma()
+  const vista = useVista()
+  const [anexos, setAnexos] = useState<Array<{ id: string; moment: string; file_path: string; sent_at: string }>>([])
+  const ocultarPeso = !!(m?.settings as { ocultar_peso?: boolean } | null | undefined)?.ocultar_peso
+  async function alternarPeso() {
+    if (vista) return
+    await supabase.rpc('minha_preferencia', { p_chave: 'ocultar_peso', p_valor: !ocultarPeso }); carregar()
+  }
+  async function abrirAnexo(path: string) {
+    const { data } = await supabase.storage.from('clinico').createSignedUrl(path, 120)
+    if (data?.signedUrl) window.open(data.signedUrl, '_blank', 'noopener')
+  }
   useEffect(() => {
-    daPaciente(supabase.from('measurements').select('id, code, value, measured_at, note')).in('code', ['peso', 'cintura', 'pgc', 'pas']).order('measured_at').then(({ data }) => setMed((data as Medida[]) ?? []))
+    daPaciente(supabase.from('health_map_files').select('id, moment, file_path, sent_at')).order('sent_at', { ascending: false }).then(({ data }) => setAnexos(data ?? []))
+    daPaciente(supabase.from('measurements').select('id, code, value, measured_at, note')).in('code', ['peso', 'cintura', 'pgc', 'pas', 'preensao']).order('measured_at').then(({ data }) => setMed((data as Medida[]) ?? []))
     daPaciente(supabase.from('health_maps').select('id, finished_at, snapshot, recommendations, summary')).eq('status', 'finalizado').order('finished_at', { ascending: false })
       .then(({ data }) => setMapas((data as never[]) ?? []))
   }, [])
@@ -284,10 +322,22 @@ export function Evolucao() {
     )
   }
 
-  const cards: Array<[string, string, string, Tema]> = [['peso', 'Peso', 'kg', 'peso'], ['cintura', 'Cintura', 'cm', 'cintura'], ['pgc', 'Gordura corporal', '%', 'gordura'], ['pas', 'Pressão sistólica', 'mmHg', 'coracao']]
+  const cards = ([['cintura', 'Cintura', 'cm', 'cintura'], ['peso', 'Peso', 'kg', 'peso'], ['pgc', 'Gordura corporal', '%', 'gordura'], ['pas', 'Pressão sistólica', 'mmHg', 'coracao'], ['preensao', 'Força da mão', 'kg', 'forca']] as Array<[string, string, string, Tema]>)
+    .filter(([c]) => !(c === 'peso' && ocultarPeso) && (c !== 'preensao' || serie(c).length > 0))
   return (
     <div className="px-4 pt-6 flex flex-col gap-5">
       <Cabecalho titulo="Minha evolução" sub="Suas medidas ao longo do programa. Cada encontro acrescenta um ponto." />
+      {anexos.length > 0 && (
+        <section className="cartao divide-y divide-regra overflow-hidden" aria-label="Mapas em saúde enviados">
+          {anexos.map(a => (
+            <button key={a.id} onClick={() => abrirAnexo(a.file_path)} className="w-full text-left px-4 py-3.5 flex items-center gap-3.5 min-h-[64px] hover:bg-tom/60">
+              <Icone tema="mapa" fundo tamanho={44} />
+              <div className="flex-1"><p className="text-corpo font-medium">Mapa em saúde{a.moment === 'inicio' ? ' do início' : a.moment === 'encerramento' ? ' do encerramento' : ''}</p><p className="text-meta text-apoio">Enviado em {dataLonga(a.sent_at)}</p></div>
+              <ArrowRight className="w-4 h-4 text-apoio" />
+            </button>
+          ))}
+        </section>
+      )}
       {mapas.length > 0 && (
         <section className="cartao divide-y divide-regra overflow-hidden" aria-label="Mapas da saúde">
           {mapas.map(m => (
@@ -315,6 +365,8 @@ export function Evolucao() {
           )
         })}
       </div>
+      {m && <button onClick={alternarPeso} className="self-start text-corpo text-apoio underline underline-offset-4 min-h-[44px]">{ocultarPeso ? 'Mostrar meu gráfico de peso' : 'Prefiro não ver meu gráfico de peso'}</button>}
+      {m && ocultarPeso && <p className="text-meta text-apoio -mt-4">O peso continua registrado para a equipe.</p>}
       {encontros.length > 0 && (
         <section className="flex flex-col gap-3" aria-labelledby="t-enc">
           <h2 id="t-enc" className="titulo-bloco">Seus encontros</h2>
