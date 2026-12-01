@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { sairVista, useVista, vistaAtual } from '../lib/vista'
+import { daPaciente, sairVista, useVista, vistaAtual } from '../lib/vista'
+import { SEL_MATRICULA, modulos, type Matricula } from '../lib/programa'
 import { Globe, Mail, CalendarDays, Eye, ClipboardList, MessagesSquare, PlayCircle, SlidersHorizontal, Home, LineChart, LogOut, Menu, MessageCircle, Sun, Users, UserCog, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { can, useAuth, type Perms } from '../auth/AuthProvider'
@@ -37,6 +38,12 @@ export function LayoutApp() {
   const { profile } = useAuth()
   const vista = useVista()
   const nav = useNavigate()
+  const [semCheckin, setSemCheckin] = useState(false)
+  useEffect(() => {
+    daPaciente(supabase.from('enrollments').select(SEL_MATRICULA).eq('status', 'ativa')).order('start_date', { ascending: false }).limit(1).maybeSingle()
+      .then(({ data }) => setSemCheckin(!modulos(data as Matricula | null).checkin))
+  }, [vista?.pid])
+  const itens = navApp.filter(i => !(semCheckin && i.to === '/app/checkin'))
   return (
     <div className="app-paciente min-h-screen flex flex-col bg-fundo">
       {vista && (
@@ -56,8 +63,8 @@ export function LayoutApp() {
       </header>
       <div className="flex-1 pb-24"><div className="max-w-2xl mx-auto"><Outlet /></div></div>
       <nav aria-label="Navegação principal" className="fixed bottom-0 inset-x-0 z-20 bg-folha border-t border-borda pb-[env(safe-area-inset-bottom)]">
-        <div className="max-w-2xl mx-auto grid grid-cols-4">
-          {navApp.map(({ to, rotulo, icone: I, end }) => (
+        <div className="max-w-2xl mx-auto grid" style={{ gridTemplateColumns: `repeat(${itens.length}, minmax(0, 1fr))` }}>
+          {itens.map(({ to, rotulo, icone: I, end }) => (
             <NavLink key={to} to={to} end={end}
               className={({ isActive }) => `flex flex-col items-center gap-1 pt-2.5 pb-2 text-[13px] transition-colors ${isActive ? 'text-cafe font-medium' : 'text-apoio hover:text-texto'}`}>
               {({ isActive }) => (<>

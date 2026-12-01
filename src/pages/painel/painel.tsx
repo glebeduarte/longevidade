@@ -7,7 +7,7 @@ import { useAuth } from '../../auth/AuthProvider'
 import { Aviso, Botao, Campo, Iniciais, Selecao, Selo, Titulo, Vazio } from '../../components/ui'
 import { dataBR } from '../../lib/faixas'
 import { idadeEm } from '../../lib/clinica'
-import { type Checkin, type Encontro } from '../../lib/programa'
+import { SEL_MATRICULA, STATUS_MATRICULA, fase, nomePrograma, type Checkin, type Encontro, type Matricula } from '../../lib/programa'
 
 export async function convidar(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('convidar', {
@@ -279,11 +279,15 @@ export function Folha({ aberto, titulo, sub, onFechar, children }: { aberto: boo
 
 type Paciente = { id: string; full_name: string; email: string; birth_date: string | null; location: string | null; status: string; user_id: string | null; created_at: string }
 
+const faseRotulo = (m?: Matricula) => { const f = m && m.status === 'ativa' ? fase(m) : null; return f ? (f.fase === 'ativa' ? 'Fase ativa' : 'Manutenção') : null }
+
 export function Pacientes() {
   const [lista, setLista] = useState<Paciente[] | null>(null)
   const [mapas, setMapas] = useState<Record<string, string>>({})
   const [busca, setBusca] = useState('')
   const [filtro, setFiltro] = useState<'ativas' | 'convite' | 'encerradas'>('ativas')
+  const [mats, setMats] = useState<Record<string, Matricula>>({})
+  const [prog, setProg] = useState('')
   const [abrir, setAbrir] = useState(false)
   const vazio = { full_name: '', email: '', phone: '', birth_date: '', location: 'equilibre' }
   const [f, setF] = useState(vazio)
@@ -292,6 +296,8 @@ export function Pacientes() {
 
   const carregar = () => {
     supabase.from('patients').select('id, full_name, email, birth_date, location, status, user_id, created_at').order('full_name').then(({ data }) => setLista(data ?? []))
+    supabase.from('enrollments').select(SEL_MATRICULA).order('created_at').then(({ data }) =>
+      setMats(Object.fromEntries(((data as Matricula[]) ?? []).map(m => [m.patient_id, m]))))
     supabase.from('health_maps').select('patient_id, status, started_at').order('started_at').then(({ data }) =>
       setMapas(Object.fromEntries((data ?? []).map(m => [m.patient_id, m.status]))))
   }
@@ -304,7 +310,23 @@ export function Pacientes() {
   }
   const filtrada = useMemo(() => (lista ?? [])
     .filter(p => filtro === 'encerradas' ? p.status === 'encerrada' : filtro === 'convite' ? p.status === 'ativa' && !p.user_id : p.status === 'ativa')
-    .filter(p => `${p.full_name} ${p.email}`.toLowerCase().includes(busca.toLowerCase())), [lista, busca, filtro])
+    .filter(p => {
+      const m = mats[p.id]
+      if (!prog) return true
+      if (prog === '-') return !m
+      const [t, id, f] = prog.split('|')
+      return t === 'l' ? m?.programs?.line_id === id : m?.program_id === id && (!f || faseRotulo(m) === f)
+    })
+    .filter(p => `${p.full_name} ${p.email}`.toLowerCase().includes(busca.toLowerCase())), [lista, busca, filtro, prog, mats])
+  const linhas = useMemo(() => {
+    const m = new Map<string, { nome: string; planos: Map<string, string> }>()
+    Object.values(mats).forEach(x => {
+      const l = x.programs?.program_lines; if (!l || !x.programs) return
+      if (!m.has(l.id)) m.set(l.id, { nome: l.name, planos: new Map() })
+      m.get(l.id)!.planos.set(x.program_id, x.programs.name.replace(/^Longevidade /, ''))
+    })
+    return [...m.entries()]
+  }, [mats])
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
@@ -331,6 +353,17 @@ export function Pacientes() {
             <button key={k} role="tab" aria-selected={filtro === k} onClick={() => setFiltro(k)}>{r} <span className="tabular-nums text-apoio ml-0.5">{contagem[k]}</span></button>
           ))}
         </div>
+        <label className="sr-only" htmlFor="f-prog">Programa</label>
+        <select id="f-prog" value={prog} onChange={e => setProg(e.target.value)} className="campo w-auto">
+          <option value="">Todos os programas</option>
+          {linhas.map(([id, l]) => <optgroup key={id} label={l.nome}>
+            <option value={`l|${id}`}>{l.nome}: todas</option>
+            {[...l.planos].flatMap(([pid, n]) => Object.values(mats).some(x => x.program_id === pid && x.active_end_date)
+              ? [<option key={pid} value={`p|${pid}`}>{n}</option>, <option key={pid + 'a'} value={`p|${pid}|Fase ativa`}>{n} · fase ativa</option>, <option key={pid + 'm'} value={`p|${pid}|Manutenção`}>{n} · manutenção</option>]
+              : [<option key={pid} value={`p|${pid}`}>{n}</option>])}
+          </optgroup>)}
+          <option value="-">Sem programa</option>
+        </select>
         <div className="relative flex-1 min-w-[220px] max-w-sm ml-auto">
           <Search className="w-4 h-4 text-apoio absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.6} />
           <label htmlFor="busca" className="sr-only">Buscar paciente</label>
@@ -344,6 +377,7 @@ export function Pacientes() {
           <thead>
             <tr className="text-left text-meta text-apoio">
               <th className="font-normal py-3 px-5">Paciente</th><th className="font-normal py-3 px-4 text-right">Idade</th>
+              <th className="font-normal py-3 px-4">Programa</th>
               <th className="font-normal py-3 px-4">Local</th><th className="font-normal py-3 px-4">Mapa da saúde</th>
               <th className="font-normal py-3 px-4">Acesso</th><th className="w-10" />
             </tr>
@@ -358,6 +392,7 @@ export function Pacientes() {
                   </Link>
                 </td>
                 <td className="py-2.5 px-4 text-right tabular-nums">{idadeEm(p.birth_date) ?? <span className="text-apoio/60">·</span>}</td>
+                <td className="py-2.5 px-4">{mats[p.id] ? <><span className="block">{mats[p.id].programs?.program_lines?.name}</span><span className="block text-meta text-apoio">{[mats[p.id].programs?.name.replace(/^Longevidade /, ''), faseRotulo(mats[p.id]), mats[p.id].status !== 'ativa' ? STATUS_MATRICULA[mats[p.id].status] : null].filter(Boolean).join(' · ')}</span></> : <span className="text-apoio/60">·</span>}</td>
                 <td className="py-2.5 px-4">{LOCAL[p.location ?? ''] ?? <span className="text-apoio/60">·</span>}</td>
                 <td className="py-2.5 px-4">{mapaSelo(mapas[p.id])}</td>
                 <td className="py-2.5 px-4">{p.status === 'encerrada' ? <Selo>Encerrado</Selo> : p.user_id ? <Selo tom="ok">Ativo</Selo> : <Selo>Convite enviado</Selo>}</td>
@@ -374,7 +409,7 @@ export function Pacientes() {
                 <Iniciais nome={p.full_name} />
                 <div className="flex-1 min-w-0">
                   <p className="font-medium truncate">{p.full_name}</p>
-                  <p className="text-meta text-apoio truncate">{[idadeEm(p.birth_date) ? `${idadeEm(p.birth_date)} anos` : null, LOCAL[p.location ?? ''], mapas[p.id] === 'em_andamento' ? 'mapa em andamento' : null].filter(Boolean).join(' · ')}</p>
+                  <p className="text-meta text-apoio truncate">{[mats[p.id] ? nomePrograma(mats[p.id].programs) : null, idadeEm(p.birth_date) ? `${idadeEm(p.birth_date)} anos` : null, LOCAL[p.location ?? ''], mapas[p.id] === 'em_andamento' ? 'mapa em andamento' : null].filter(Boolean).join(' · ')}</p>
                 </div>
                 <ChevronRight className="w-4 h-4 text-apoio/60" strokeWidth={1.6} />
               </Link>

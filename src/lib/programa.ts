@@ -1,8 +1,55 @@
 import type { CheckinV2 } from './checkin'
-export type Programa = { id: string; slug: string; name: string; duration_months: number; encounters: number; price_cents: number }
-export type Matricula = { id: string; patient_id: string; program_id: string; start_date: string; end_date: string; status: 'ativa' | 'concluida' | 'cancelada'; programs?: Programa | null }
+export type Modulos = { menopausa?: boolean; checkin?: boolean; calculos?: string[]; questionarios_ocultos?: string[] }
+export type Linha = { id: string; slug: string; name: string; description: string | null; modules: Modulos; sort: number; active: boolean }
+export type Programa = {
+  id: string; slug: string; name: string; duration_months: number; encounters: number; price_cents: number
+  line_id: string; active_months: number | null; schedule: Record<string, unknown> | null; description: string | null; sort: number; active: boolean
+  program_lines?: Linha | null
+}
+export type StatusMatricula = 'rascunho' | 'aguardando' | 'ativa' | 'pausada' | 'concluida' | 'cancelada'
+export type Matricula = {
+  id: string; patient_id: string; program_id: string; start_date: string; end_date: string; active_end_date: string | null
+  status: StatusMatricula; notes: string | null; programs?: Programa | null
+}
+export type EventoMatricula = { id: string; enrollment_id: string; kind: string; detail: Record<string, unknown>; reason: string | null; author: string | null; at: string; profiles?: { full_name: string } | null }
+
+/** Seleção padrão da matrícula com o plano e o programa. */
+export const SEL_MATRICULA = '*, programs(*, program_lines(*))'
+export const ABERTAS: StatusMatricula[] = ['rascunho', 'aguardando', 'ativa', 'pausada']
+
+export const STATUS_MATRICULA: Record<StatusMatricula, string> = {
+  rascunho: 'Rascunho', aguardando: 'Aguardando avaliação', ativa: 'Ativa', pausada: 'Pausada', concluida: 'Concluída', cancelada: 'Cancelada',
+}
+export const ACAO_MATRICULA: Record<string, string> = {
+  criada: 'Matrícula criada', ativar: 'Acompanhamento iniciado', trilha: 'Trilha alterada', antecipar_manutencao: 'Manutenção antecipada',
+  prolongar_ativa: 'Fase ativa prolongada', voltar_ativa: 'Volta à fase ativa', pausar: 'Pausado', retomar: 'Retomado', prazo: 'Término alterado', encerrada: 'Programa encerrado',
+}
+
+/** Módulos do programa; sem matrícula, vale o Longevidade (comportamento anterior). */
+export function modulos(m: Matricula | null | undefined): Required<Modulos> {
+  const md = m?.programs?.program_lines?.modules ?? {}
+  return {
+    menopausa: md.menopausa ?? true, checkin: md.checkin ?? true,
+    calculos: md.calculos ?? ['prevent', 'frax', 'tev', 'preensao', 'gail', 'fib4', 'ckd', 'calcio'],
+    questionarios_ocultos: md.questionarios_ocultos ?? [],
+  }
+}
+
+/** "Longevidade · Essencial", "Obesidade · Trilha A · Sobrepeso". */
+export function nomePrograma(p: Programa | null | undefined) {
+  if (!p) return ''
+  const linha = p.program_lines?.name
+  const plano = linha ? p.name.replace(new RegExp(`^${linha}\\s*`), '') : p.name
+  return linha ? `${linha} · ${plano}` : p.name
+}
+
+/** Fase da trilha: ativa até active_end_date, manutenção depois. Null em programas sem fases. */
+export function fase(m: Matricula): { fase: 'ativa' | 'manutencao'; transicao: string } | null {
+  if (!m.active_end_date) return null
+  return { fase: hojeISO() < m.active_end_date ? 'ativa' : 'manutencao', transicao: m.active_end_date }
+}
 export type Encontro = {
-  id: string; enrollment_id: string; patient_id: string; number: number; kind: 'inicial' | 'seguimento' | 'final' | 'parceiro'
+  id: string; enrollment_id: string; patient_id: string; number: number; kind: 'inicial' | 'seguimento' | 'final' | 'parceiro' | 'reavaliacao'
   title: string; target_date: string; scheduled_at: string | null; status: 'previsto' | 'agendado' | 'realizado' | 'faltou' | 'cancelado'
   location: 'equilibre' | 'spinel' | null; notes: string | null; done_at: string | null
   patients?: { full_name: string } | null
@@ -12,7 +59,7 @@ export type RespostasCheckin = {
   adesao?: 'sim' | 'parcial' | 'nao'; reacao?: boolean; reacao_texto?: string; peso?: number | null; mensagem?: string
 }
 export type Checkin = {
-  id: string; patient_id: string; due_date: string; status: 'aberto' | 'respondido' | 'atendido' | 'perdido'
+  id: string; enrollment_id: string; patient_id: string; due_date: string; status: 'aberto' | 'respondido' | 'atendido' | 'perdido'
   answers: (RespostasCheckin & Partial<Omit<CheckinV2, 'sono' | 'humor' | 'energia' | 'peso' | 'reacao' | 'reacao_texto'>>) | null; reaction: boolean; submitted_at: string | null; reply: string | null; replied_at: string | null; reply_seen_at?: string | null
   patients?: { full_name: string } | null
 }
@@ -22,6 +69,9 @@ export type Video = { id: string; title: string; description: string | null; url
 
 export const TIPO_ITEM: Record<ItemProtocolo['tipo'], string> = {
   medicacao: 'Medicações', habito: 'Hábitos', exame: 'Exames e medidas', orientacao: 'Orientações',
+}
+export const TIPO_ENCONTRO: Record<Encontro['kind'], string> = {
+  inicial: 'Entrada', seguimento: 'Consulta', final: 'Encerramento', parceiro: 'Parceiro', reavaliacao: 'Reavaliação',
 }
 export const STATUS_ENCONTRO: Record<Encontro['status'], string> = {
   previsto: 'A agendar', agendado: 'Agendado', realizado: 'Realizado', faltou: 'Faltou', cancelado: 'Cancelado',

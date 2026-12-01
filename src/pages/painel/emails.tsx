@@ -110,7 +110,7 @@ function Editor({ inicial, landings, aoVoltar }: { inicial: Form; landings: Arra
       corpo: nome(textoParaHtml(f.texto)), destaque: destaqueParaHtml(nome(f.destaque)),
       botao: f.botao_texto.trim() && f.botao_link.trim() ? [f.botao_texto.trim(), f.botao_link] : null,
       rodape: f.publico === 'pacientes' ? 'paciente' : 'site', sair: '#',
-      motivo: f.publico === 'pacientes' ? 'Você recebe este e-mail porque participa do programa Longevidade.' : 'Você recebe estes e-mails porque se cadastrou no site.',
+      motivo: f.publico === 'pacientes' ? 'Você recebe este e-mail porque faz acompanhamento com a Dra. Bartira Rebouças.' : 'Você recebe estes e-mails porque se cadastrou no site.',
     })
   }, [f])
 

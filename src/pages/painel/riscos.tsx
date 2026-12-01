@@ -43,7 +43,7 @@ const MODULOS: Array<{ k: Tipo; titulo: string; sub: string; tema: Tema }> = [
   { k: 'calcio', titulo: 'Cálcio na alimentação', sub: 'Consumo habitual em mg por dia', tema: 'alimentacao' },
 ]
 
-export function AbaRiscos({ pid, nascimento }: { pid: string; nascimento: string | null }) {
+export function AbaRiscos({ pid, nascimento, calculos }: { pid: string; nascimento: string | null; calculos?: string[] }) {
   const { session } = useAuth()
   const [lista, setLista] = useState<Avaliacao[]>([])
   const [med, setMed] = useState<Medida[]>([])
@@ -84,7 +84,7 @@ export function AbaRiscos({ pid, nascimento }: { pid: string; nascimento: string
     <div className="flex flex-col gap-4">
       <Aviso>Os resultados apoiam a decisão clínica e não fazem diagnóstico. Os cortes e regras seguem o material de 28/10/2026 da Dra. Bartira.</Aviso>
       <div className="grid xl:grid-cols-2 gap-4 items-start">
-        {MODULOS.map(m => {
+        {MODULOS.filter(m => !calculos || calculos.includes(m.k)).map(m => {
           const hist = lista.filter(a => a.kind === m.k)
           const ultimo = hist[0]
           return (

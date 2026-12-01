@@ -17,8 +17,8 @@ export function Marca({ claro = false, oficial = false }: { claro?: boolean; ofi
     <div className={`flex items-center gap-2.5 ${claro ? 'text-creme' : 'text-texto'}`}>
       <img src="/marca-bartira.svg" alt="" className={`w-8 h-8 ${claro ? 'rounded-full bg-creme p-1' : ''}`} />
       <div className="leading-none">
-        <span className="font-display text-[21px]">Longevidade</span>
-        <span className={`block mt-0.5 text-[11px] ${claro ? 'text-areia/80' : 'text-apoio'}`}>Dra. Bartira Rebouças</span>
+        <span className="font-display text-[21px]">Dra. Bartira Rebouças</span>
+        <span className={`block mt-0.5 text-[11px] ${claro ? 'text-areia/80' : 'text-apoio'}`}>Endocrinologista</span>
       </div>
     </div>
   )

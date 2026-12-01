@@ -9,7 +9,7 @@ import { usePendentes } from './questionarios'
 import { dataBR } from '../../lib/faixas'
 import { fmt, type Medida } from '../../lib/clinica'
 import {
-  LOCAL, dataHora, dataLonga, embed, hojeISO, mesDoPrograma,
+  LOCAL, SEL_MATRICULA, dataHora, dataLonga, embed, hojeISO, mesDoPrograma, modulos, nomePrograma,
   type Checkin, type Encontro, type Matricula, type Protocolo, type Video, capa,
 } from '../../lib/programa'
 import { ListaProtocolo } from '../painel/programa'
@@ -30,7 +30,7 @@ export function usePrograma() {
   const [encontros, setEncontros] = useState<Encontro[]>([])
   const [checkins, setCheckins] = useState<Checkin[]>([])
   const carregar = () => {
-    daPaciente(supabase.from('enrollments').select('*, programs(*)').eq('status', 'ativa')).order('start_date', { ascending: false }).limit(1).maybeSingle()
+    daPaciente(supabase.from('enrollments').select(SEL_MATRICULA).eq('status', 'ativa')).order('start_date', { ascending: false }).limit(1).maybeSingle()
       .then(({ data }) => setM((data as Matricula) ?? null))
     daPaciente(supabase.from('encounters').select('*')).order('target_date').then(({ data }) => setEncontros((data as Encontro[]) ?? []))
     daPaciente(supabase.from('checkins').select('*')).order('due_date').then(({ data }) => setCheckins((data as Checkin[]) ?? []))
@@ -57,6 +57,7 @@ export function Inicio() {
 
   const nome = (vista ? vista.nome : profile?.full_name)?.split(' ')[0]
   const prog = m ? mesDoPrograma(m) : null
+  const md = modulos(m)
 
   return (
     <div className="px-4 pt-6 flex flex-col gap-5">
@@ -73,7 +74,7 @@ export function Inicio() {
           <div className="flex items-center gap-3">
             <img src="/dra-bartira-rosto.jpg" alt="" className="w-12 h-12 rounded-full object-cover ring-2 ring-areia/40" />
             <div className="leading-tight">
-              <p className="text-corpo text-areia">{m?.programs?.name ?? 'Programa Longevidade'}</p>
+              <p className="text-corpo text-areia">{m ? nomePrograma(m.programs) : 'Seu acompanhamento'}</p>
               <p className="text-meta text-areia/75">com a Dra. Bartira Rebouças</p>
             </div>
           </div>
@@ -92,9 +93,9 @@ export function Inicio() {
       </section>
 
       <div className="cartao divide-y divide-regra overflow-hidden">
-        {aberto && <Atalho to="/app/checkin" destaque icone={<Icone tema="checkin" fundo tamanho={44} />} titulo="Seu check-in da semana está aberto" texto="Conte como foram os últimos sete dias" />}
+        {md.checkin && aberto && <Atalho to="/app/checkin" destaque icone={<Icone tema="checkin" fundo tamanho={44} />} titulo="Seu check-in da semana está aberto" texto="Conte como foram os últimos sete dias" />}
         {!!pend?.length && <Atalho to="/app/questionarios" destaque icone={<Icone tema="questionario" fundo tamanho={44} />} titulo={`${pend.length} questionário${pend.length > 1 ? 's' : ''} para responder`} texto="Leva poucos minutos e prepara seu encontro" />}
-        {!aberto && <Atalho to="/app/checkin" icone={<Icone tema="checkin" fundo tamanho={44} />} titulo="Check-in" texto={proximoCheckin ? `Próximo em ${dataLonga(proximoCheckin.due_date)}` : 'Nenhum pendente agora'} />}
+        {md.checkin && !aberto && <Atalho to="/app/checkin" icone={<Icone tema="checkin" fundo tamanho={44} />} titulo="Check-in" texto={proximoCheckin ? `Próximo em ${dataLonga(proximoCheckin.due_date)}` : 'Nenhum pendente agora'} />}
         <Atalho to="/app/protocolo" icone={<Icone tema="protocolo" fundo tamanho={44} />} titulo="Meu plano de cuidado" texto="Tudo o que foi orientado no encontro" />
         <div className="px-4 py-3.5 flex items-center gap-3.5 min-h-[72px]">
           <Icone tema="encontro" fundo tamanho={44} />

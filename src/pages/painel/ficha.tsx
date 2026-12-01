@@ -12,11 +12,12 @@ import { AbaExames } from './exames'
 import { AbaEstilo } from './estilo'
 import { AbaMapa } from './mapa'
 import { AbaPrograma } from './programa'
+import { SEL_MATRICULA, STATUS_MATRICULA, modulos, nomePrograma, type Matricula } from '../../lib/programa'
 import { AbaRiscos } from './riscos'
 import { convidar } from './painel'
 
 type Paciente = { id: string; full_name: string; email: string; phone: string | null; birth_date: string | null; location: string | null; status: string; user_id: string | null }
-type Questionario = { id: string; name: string; domain: string; sort: number }
+type Questionario = { id: string; slug: string; name: string; domain: string; sort: number }
 type Envio = { id: string; status: string; created_at: string; reenviado_at: string | null; reenvios: number; questionnaire_id: string; questionnaires: { name: string; domain: string } | null }
 type Resposta = { id: string; questionnaire_id: string; score: number | null; band_label: string | null; band_level: Nivel | null; flagged: boolean; submitted_at: string; questionnaires: { name: string; domain: string } | null }
 
@@ -36,16 +37,20 @@ export function FichaPaciente() {
   const [mapa, setMapa] = useState<string | null>(null)
   const [convite, setConvite] = useState<{ t: 'ok' | 'erro'; m: string } | null>(null)
   const [reenviando, setReenviando] = useState(false)
+  const [mat, setMat] = useState<Matricula | null | undefined>(undefined)
 
   useEffect(() => {
     if (!id) return
     supabase.from('patients').select('*').eq('id', id).maybeSingle().then(({ data }) => setP(data))
     supabase.rpc('log_access', { pid: id, p_resource: 'ficha' })
+    supabase.from('enrollments').select(SEL_MATRICULA).eq('patient_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle()
+      .then(({ data }) => setMat((data as Matricula) ?? null))
     supabase.from('health_maps').select('status').eq('patient_id', id).eq('status', 'em_andamento').maybeSingle().then(({ data }) => setMapa(data ? 'em_andamento' : null))
   }, [id])
 
   if (!p) return <p className="rotulo">Carregando</p>
   const clinico = can(profile, perms, 'can_view_clinical')
+  const md = modulos(mat)
   const podeLancar = can(profile, perms, 'can_upload_measurements')
   async function reenviarConvite() {
     if (!p?.email) return
@@ -73,6 +78,7 @@ export function FichaPaciente() {
           <p className="text-corpo text-apoio mt-0.5">
             {[idade != null ? `${idade} anos` : null, local, p.phone].filter(Boolean).join(' · ')}
           </p>
+          {mat && <p className="text-meta text-apoio mt-0.5">{nomePrograma(mat.programs)}{mat.status !== 'ativa' ? ` · ${STATUS_MATRICULA[mat.status]}` : ''}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {profile?.role === 'medica' && p.status === 'ativa' && (
@@ -92,14 +98,14 @@ export function FichaPaciente() {
       {aba === 'atendimento' && (clinico ? <AbaAtendimento pid={p.id} nascimento={p.birth_date} /> : <SemAcesso />)}
       {aba === 'programa' && <AbaPrograma pid={p.id} nome={p.full_name} podeGerir={can(profile, perms, 'can_manage_patients')} clinico={clinico} aoEncerrar={() => supabase.from('patients').select('*').eq('id', p.id).maybeSingle().then(({ data }) => setP(data))} />}
       {aba === 'exames' && <AbaExames pid={p.id} nascimento={p.birth_date} podeLancar={podeLancar} bio={<AbaBio pid={p.id} podeLancar={podeLancar} />} />}
-      {aba === 'estilo' && <AbaEstilo pid={p.id} questionarios={<AbaQuestionarios pid={p.id} podeEnviar={can(profile, perms, 'can_manage_patients')} />} />}
-      {aba === 'riscos' && (clinico ? <AbaRiscos pid={p.id} nascimento={p.birth_date} /> : <SemAcesso />)}
+      {aba === 'estilo' && <AbaEstilo pid={p.id} questionarios={<AbaQuestionarios pid={p.id} podeEnviar={can(profile, perms, 'can_manage_patients')} ocultos={md.questionarios_ocultos} />} />}
+      {aba === 'riscos' && (clinico ? <AbaRiscos pid={p.id} nascimento={p.birth_date} calculos={md.calculos} /> : <SemAcesso />)}
       {aba === 'mapa' && (clinico ? <AbaMapa pid={p.id} /> : <SemAcesso />)}
     </div>
   )
 }
 
-export function AbaQuestionarios({ pid, podeEnviar }: { pid: string; podeEnviar: boolean }) {
+export function AbaQuestionarios({ pid, podeEnviar, ocultos = [] }: { pid: string; podeEnviar: boolean; ocultos?: string[] }) {
   const { session } = useAuth()
   const [todos, setTodos] = useState<Questionario[]>([])
   const [envios, setEnvios] = useState<Envio[]>([])
@@ -108,13 +114,13 @@ export function AbaQuestionarios({ pid, podeEnviar }: { pid: string; podeEnviar:
   const [msg, setMsg] = useState<{ t: 'ok' | 'erro'; m: string } | null>(null)
 
   const carregar = () => {
-    supabase.from('questionnaires').select('id, name, domain, sort').eq('active', true).order('sort').then(({ data }) => setTodos(data ?? []))
+    supabase.from('questionnaires').select('id, slug, name, domain, sort').eq('active', true).order('sort').then(({ data }) => setTodos((data ?? []).filter(q => !ocultos.includes(q.slug))))
     supabase.from('questionnaire_assignments').select('id, status, created_at, reenviado_at, reenvios, questionnaire_id, questionnaires(name, domain)').eq('patient_id', pid).eq('status', 'pendente').order('created_at')
       .then(({ data }) => setEnvios((data as unknown as Envio[]) ?? []))
     supabase.from('questionnaire_responses').select('id, questionnaire_id, score, band_label, band_level, flagged, submitted_at, questionnaires(name, domain)').eq('patient_id', pid).order('submitted_at', { ascending: false })
       .then(({ data }) => setResp((data as unknown as Resposta[]) ?? []))
   }
-  useEffect(carregar, [pid])
+  useEffect(carregar, [pid, ocultos.join()])
 
   const pendentes = new Set(envios.map(e => e.questionnaire_id))
   const [reSel, setReSel] = useState<Record<string, boolean>>({})
