@@ -98,6 +98,10 @@
   .site-btn:hover svg { transform: translateX(4px); }
   .site-btn-claro { background: #f9f7f2; color: #2f2620; }
   .site-btn-claro:hover { background: #fffdfa; }
+  /* Agendamento: verde, para destacar de todo o resto */
+  .site-btn-agendar, .site-agendar-flutuante { background: #1E8E3E; color: #fff; }
+  .site-btn-agendar:hover, .site-agendar-flutuante:hover { background: #176F30; }
+  .site-agendar-flutuante { display: grid; place-items: center; transition: transform .25s var(--ease), background-color .25s; box-shadow: 0 6px 18px rgba(30,142,62,.35); }
   .site-link { color: #493c32; text-decoration: underline; text-decoration-color: rgba(200,186,167,.9); text-underline-offset: 5px; text-decoration-thickness: 1.5px; transition: text-decoration-color .25s, color .25s; }
   .site-link:hover { color: #2f2620; text-decoration-color: #493c32; }
 

@@ -46,16 +46,16 @@ function useRevelar(chave: string) {
 
 /** Todo botão de agendar abre a escolha do local; cada local leva ao WhatsApp da sua secretaria. */
 const abrirAgendar = () => window.dispatchEvent(new Event('abrir-agendar'))
-function Agendar({ claro = false, rotulo = 'Agendar consulta', className = '' }: { claro?: boolean; rotulo?: string; className?: string }) {
-  return <button type="button" onClick={abrirAgendar} className={`site-btn ${claro ? 'site-btn-claro' : ''} ${className}`}><MessageCircle className="w-4 h-4" />{rotulo}</button>
+function Agendar({ rotulo = 'Agendar consulta', className = '' }: { claro?: boolean; rotulo?: string; className?: string }) {
+  return <button type="button" onClick={abrirAgendar} className={`site-btn site-btn-agendar ${className}`}><MessageCircle className="w-4 h-4" />{rotulo}</button>
 }
 
-function OpcoesAgendar({ claro = false }: { claro?: boolean }) {
+function OpcoesAgendar() {
   return (
     <div className="flex flex-col gap-3">
       {LOCAIS.map(l => (
         <a key={l.nome} href={linkWhatsapp(l.whatsapp)} target="_blank" rel="noreferrer"
-          className={`site-btn !h-auto !py-4 !justify-between text-left ${claro ? 'site-btn-claro' : ''}`}>
+          className="site-btn site-btn-agendar !h-auto !py-4 !justify-between text-left">
           <span className="flex flex-col">
             <span>{l.nome}</span>
             <span className="text-[13px] font-normal opacity-75">{l.horario}</span>
@@ -173,7 +173,7 @@ export function LayoutSite() {
       </footer>
 
       <button type="button" onClick={abrirAgendar} aria-label="Agendar pelo WhatsApp"
-        className="fixed right-4 bottom-4 z-30 w-14 h-14 rounded-full bg-cafe text-creme grid place-items-center transition-transform hover:scale-105">
+        className="fixed right-4 bottom-4 z-30 w-14 h-14 rounded-full site-agendar-flutuante grid place-items-center transition-transform hover:scale-105">
         <MessageCircle className="w-6 h-6" />
       </button>
       <JanelaAgendar />
@@ -247,6 +247,7 @@ export function SiteInicio() {
             <div><dt className="text-areia text-[14px]">Foco</dt><dd>Saúde metabólica, climatério e longevidade</dd></div>
             <div><dt className="text-areia text-[14px]">Atende em</dt><dd>{LOCAIS.map(l => l.nome).join(' e ')}, Natal</dd></div>
           </dl>
+          <div className="mt-2"><Agendar /></div>
         </div>
       </div>
     </section>
@@ -280,6 +281,7 @@ function DuvidasIniciais() {
         ))}
       </ol>
       <p className="rv mt-8 text-[17px] max-w-[60ch]">Cada uma tem resposta, e ela depende da sua história. É por isso que a consulta começa pela escuta e pelos seus exames.</p>
+      <div className="rv mt-8"><Agendar /></div>
     </section>
   )
 }
@@ -307,6 +309,7 @@ function Depoimentos() {
             </li>
           ))}
         </ul>
+        <div className="rv mt-10"><Agendar /></div>
       </div>
     </section>
   )
@@ -340,6 +343,7 @@ function Reconhece() {
             <p className="text-[20px] font-medium">Tudo isso tem nome, explicação e tratamento.</p>
             <p className="mt-2 text-[17px] text-creme/90">O climatério é uma transição, como a da lagarta para a borboleta. Cada fase pede um cuidado diferente.</p>
           </div>
+          <div className="rv mt-8"><Agendar /></div>
         </div>
       </div>
     </section>
@@ -408,6 +412,7 @@ function TemasLista() {
           </Link>
         ))}
       </div>
+      <div className="rv lg:col-start-5 lg:col-span-8"><Agendar /></div>
     </section>
   )
 }
@@ -537,6 +542,7 @@ function MateriaisHome() {
         <div className="rv lg:col-start-6 lg:col-span-7 grid sm:grid-cols-2 gap-x-8 gap-y-14">
           {lista.map(m => <Livro key={m.id} m={m} />)}
         </div>
+        <div className="rv lg:col-start-6 lg:col-span-7"><Agendar /></div>
       </div>
     </section>
   )
@@ -816,7 +822,7 @@ export function SiteContato() {
             <p className="flex gap-3 text-[17px]"><Clock className="w-5 h-5 shrink-0 mt-1" />{l.horario}</p>
             <p className="flex gap-3 text-[17px]"><Phone className="w-5 h-5 shrink-0 mt-1" />{l.telefone}</p>
             <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <a href={linkWhatsapp(l.whatsapp)} target="_blank" rel="noreferrer" className="site-btn !h-11 !px-5 !text-[14px]"><MessageCircle className="w-4 h-4" />Agendar nesta clínica</a>
+              <a href={linkWhatsapp(l.whatsapp)} target="_blank" rel="noreferrer" className="site-btn site-btn-agendar !h-11 !px-5 !text-[14px]"><MessageCircle className="w-4 h-4" />Agendar nesta clínica</a>
               {l.mapa && <a href={l.mapa} target="_blank" rel="noreferrer" className="site-link text-[17px]">Ver no mapa</a>}
             </div>
           </div>

@@ -64,7 +64,6 @@ export const DEPOIMENTOS = {
     { texto: 'Ela é muito atenciosa, questiona tudo e orienta direito.', autor: 'Vania', data: 'setembro de 2026' },
     { texto: 'Explicações detalhadas. Atenciosa durante a consulta. Pontual.', autor: 'K.J.B.K.', data: 'agosto de 2026' },
     { texto: 'Bartira é uma profissional exemplar!', autor: 'Izabele Iduino', data: 'outubro de 2026' },
-    { texto: 'A melhor endocrinologista!', autor: 'Marina Lino', data: 'setembro de 2026' },
   ],
 }
 
@@ -137,7 +136,7 @@ export const PLANOS: Plano[] = [
 ]
 
 export const APP_PACIENTE = [
-  'Seu plano de cuidado sempre à mão, com receitas e como usar cada medicamento',
+  'Seu plano de cuidado sempre à mão, com orientações e como usar cada medicamento',
   'Check-in semanal em poucos minutos',
   'Questionários de sono, humor e hábitos antes dos encontros',
   'Sua evolução em gráficos, encontro após encontro',
@@ -264,7 +263,7 @@ export const PROGRAMA = {
     ['Plano de cuidado por escrito', 'Tudo o que foi combinado, com cada medicação, para que serve e como usar.'],
     ['Checklist de rotina', 'No máximo duas mudanças por vez, para que elas fiquem.'],
     ['Plano alimentar', 'Quando indicado, com a nutricionista parceira.'],
-    ['App da paciente', 'Plano de cuidado, receitas, check-in semanal, questionários e sua evolução em gráficos.'],
+    ['App da paciente', 'Plano de cuidado, orientações, check-in semanal, questionários e sua evolução em gráficos.'],
     ['Biblioteca de vídeos', 'Como aplicar a medicação, como medir peso e cintura em casa, como se preparar para a consulta.'],
   ] as Array<[string, string]>,
   niveis: ['Essencial', 'Completo', 'Anual'],
