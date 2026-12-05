@@ -31,6 +31,19 @@ function usePagina(titulo: string, descricao: string) {
   }, [titulo, descricao])
 }
 
+/** Google Tag Manager: o site troca de página sem recarregar, então cada troca de rota envia
+ *  o evento "pagina_vista" ao dataLayer (inclusive a primeira página da visita). */
+function useVisualizacaoGTM(pathname: string) {
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const w = window as unknown as { dataLayer?: unknown[] }
+      w.dataLayer = w.dataLayer || []
+      w.dataLayer.push({ event: 'pagina_vista', page_path: pathname, page_location: window.location.href, page_title: document.title })
+    }, 0)
+    return () => window.clearTimeout(t)
+  }, [pathname])
+}
+
 /** Entrada escalonada: cada bloco .rv ganha .vis ao entrar na tela (uma vez). */
 function useRevelar(chave: string) {
   useEffect(() => {
@@ -111,6 +124,7 @@ export function LayoutSite() {
   useEffect(() => { setMenu(false); if (!hash) window.scrollTo(0, 0) }, [pathname, hash])
   useEffect(() => { document.body.style.overflow = menu ? 'hidden' : ''; return () => { document.body.style.overflow = '' } }, [menu])
   useRevelar(pathname)
+  useVisualizacaoGTM(pathname)
   const area = !session ? { to: '/entrar', r: 'Área da paciente' } : profile?.role === 'paciente' ? { to: '/app', r: 'Abrir meu app' } : { to: '/painel', r: 'Ir para o painel' }
 
   return (
