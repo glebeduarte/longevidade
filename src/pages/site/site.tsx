@@ -184,6 +184,10 @@ export function LayoutSite() {
           © {new Date().getFullYear()} · CNPJ {CONTATO.cnpj} · As informações deste site não substituem a consulta médica.
           Vídeo: <a className="underline" href="https://commons.wikimedia.org/wiki/File:Monarch_Butterfly_Emerging_from_Chrysalis.webm">"Monarch Butterfly Emerging from Chrysalis"</a>, Danmation, <a className="underline" href="https://creativecommons.org/licenses/by/3.0">CC BY 3.0</a>, recortado e acelerado.
         </p>
+        <p className="mt-8 pt-5 border-t border-areia/70 text-[11px] uppercase tracking-[0.2em] text-apoio">
+          Desenvolvido por{' '}
+          <a href="https://glebeduarte.com.br" target="_blank" rel="noopener" className="text-texto underline decoration-areia underline-offset-4 hover:decoration-texto transition-colors">Glebe Duarte</a>
+        </p>
       </footer>
 
       <button type="button" onClick={abrirAgendar} aria-label="Agendar pelo WhatsApp"
