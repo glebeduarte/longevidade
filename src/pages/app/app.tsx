@@ -78,7 +78,7 @@ export function Inicio() {
       {novas.slice(0, 1).map(c => <AvisoResposta key={c.id} c={c} vista={!!vista} aoLer={carregar} />)}
 
       <section className="relative overflow-hidden rounded-xl bg-cafe text-creme p-5">
-        <Borboleta className="absolute -right-10 -top-6 w-48 h-36 text-areia/[0.1]" />
+        <Borboleta claro className="absolute -right-10 -top-6 w-48 h-36 opacity-10" />
         <div className="relative flex flex-col gap-4">
           <div className="flex items-center gap-3">
             <img src="/dra-bartira-rosto.jpg" alt="" className="w-12 h-12 rounded-full object-cover ring-2 ring-areia/40" />

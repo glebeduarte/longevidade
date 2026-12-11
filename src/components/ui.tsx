@@ -1,27 +1,14 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
 import { AlertCircle, Check, Info } from 'lucide-react'
 
-export function Borboleta({ className = 'w-7 h-7' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 40 28" className={className} fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true">
-      <path d="M20 14C15 5 4 3 4 10s11 9 16 4Z" />
-      <path d="M20 14c5-9 16-11 16-4s-11 9-16 4Z" />
-      <path d="M20 14c-4 4-10 10-13 8M20 14c4 4 10 10 13 8" opacity=".55" />
-    </svg>
-  )
+/** Símbolo da marca (borboleta da identidade oficial). "claro" para fundos escuros. */
+export function Borboleta({ className = 'w-7 h-7', claro = false }: { className?: string; claro?: boolean }) {
+  return <img src={claro ? '/marca/simbolo-claro.png' : '/marca/simbolo.png'} alt="" aria-hidden="true" className={`object-contain ${className}`} />
 }
 
+/** Logo oficial: borboleta, "Dra. Bartira Rebouças" e "Endocrinologista". "claro" para fundos escuros. */
 export function Marca({ claro = false, oficial = false }: { claro?: boolean; oficial?: boolean }) {
-  if (oficial) return <img src="/marca/logo-escuro.png" alt="Dra. Bartira Rebouças, Endocrinologista" className="h-12 w-auto" />
-  return (
-    <div className={`flex items-center gap-2.5 ${claro ? 'text-creme' : 'text-texto'}`}>
-      <img src="/marca-bartira.svg" alt="" className={`w-8 h-8 ${claro ? 'rounded-full bg-creme p-1' : ''}`} />
-      <div className="leading-none">
-        <span className="font-display text-[21px]">Dra. Bartira Rebouças</span>
-        <span className={`block mt-0.5 text-[11px] ${claro ? 'text-areia/80' : 'text-apoio'}`}>Endocrinologista</span>
-      </div>
-    </div>
-  )
+  return <img src={claro ? '/marca/logo-claro.png' : '/marca/logo-escuro.png'} alt="Dra. Bartira Rebouças, Endocrinologista" className={oficial ? 'h-12 w-auto' : 'h-10 w-auto'} />
 }
 
 /** Título da página: serifa da marca, 32px, com a linha de cobre de assinatura. */
