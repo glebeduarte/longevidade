@@ -32,19 +32,47 @@ export const LOCAIS = [
     foto: { src: '/site/local-espinel.jpg', alt: 'Fachada do Instituto Espinel, na Rua Dr. José Gonçalves, em Lagoa Nova' } },
 ]
 
+/** Menu principal. Os dois programas têm endereço próprio (/longevidade e /obesidade). */
 export const NAV: Array<[string, string]> = [
-  ['/sobre', 'Sobre'], ['/programa', 'Longevidade'], ['/programa-obesidade', 'Obesidade'], ['/temas', 'Temas'], ['/conteudos', 'Conteúdos'], ['/contato', 'Contato'],
+  ['/sobre', 'Sobre'], ['/temas', 'O que eu trato'], ['/longevidade', 'Longevidade'], ['/obesidade', 'Obesidade'], ['/conteudos', 'Conteúdos'], ['/contato', 'Contato'],
 ]
 
+/** Home: visão geral do trabalho da doutora. O climatério tem espaço próprio na página do Longevidade. */
 export const INICIO = {
   titulo: 'Ciência e acolhimento',
-  texto: 'Saúde metabólica, hormonal e longevidade com a Dra. Bartira Rebouças, endocrinologista em Natal. Cuidado individualizado e um plano de cuidado por escrito.',
-  intro: [
-    'O peso que sobe mesmo quando você tenta. Um cansaço que não passa com descanso. O sono que ficou leve, os calorões, o humor que oscila sem motivo aparente.',
-    'Essas mudanças têm explicação e têm tratamento. Hormônios, metabolismo, sono, músculo e alimentação se influenciam, e por isso o cuidado precisa olhar o conjunto.',
-    'Meu trabalho é construir com você um plano de cuidado, com decisões explicadas e acompanhamento que continua depois da consulta.',
-  ],
+  texto: 'Dra. Bartira Rebouças, endocrinologista em Natal. Obesidade, diabetes, tireoide, climatério e menopausa, prevenção cardiovascular e saúde óssea, com um plano de cuidado por escrito.',
+  apresentacao: 'Sou a Dra. Bartira Rebouças, endocrinologista em Natal há cerca de 20 anos. Cuido de hormônios e metabolismo em adultos: peso e obesidade, diabetes, tireoide, climatério e menopausa, e a prevenção que ajuda a envelhecer com força e autonomia.',
+  atalhos: [
+    ['Obesidade', '/temas/obesidade'], ['Diabetes', '/temas/diabetes'], ['Tireoide', '/temas/tireoide'],
+    ['Climatério e menopausa', '/temas/climaterio-e-menopausa'], ['Coração e ossos', '/temas/prevencao-cardiovascular'],
+  ] as Array<[string, string]>,
 }
+
+/** As três frentes do consultório, cada uma com os temas que leva e o programa ligado a ela, quando existe. */
+export type Area = { tema: Tema; titulo: string; texto: string; temas: string[]; programa?: { to: string; r: string } }
+export const AREAS: Area[] = [
+  { tema: 'metabolismo', titulo: 'Peso e metabolismo',
+    texto: 'Obesidade, dificuldade para emagrecer ou manter o peso, pré-diabetes, diabetes tipo 2, resistência à insulina e síndrome metabólica.',
+    temas: ['obesidade', 'diabetes', 'peso-e-metabolismo'], programa: { to: '/obesidade', r: 'Programa Obesidade' } },
+  { tema: 'fogacho', titulo: 'Hormônios',
+    texto: 'Climatério e menopausa, terapia hormonal e doenças da tireoide, avaliados junto com os sintomas que mais pesam na sua rotina.',
+    temas: ['climaterio-e-menopausa', 'terapia-hormonal', 'tireoide'], programa: { to: '/longevidade', r: 'Programa Longevidade' } },
+  { tema: 'coracao', titulo: 'Prevenção e longevidade',
+    texto: 'Risco cardiovascular calculado, saúde dos ossos e dos músculos, e sono. O que proteger hoje para chegar bem aos próximos anos.',
+    temas: ['prevencao-cardiovascular', 'saude-ossea', 'sono'] },
+]
+
+/** Os dois programas em resumo, para a home e as páginas que apresentam os dois lado a lado. */
+export const PROGRAMAS_RESUMO: Array<{ to: string; nome: string; publico: string; duracao: string; texto: string; itens: string[]; foto: { src: string; alt: string } }> = [
+  { to: '/longevidade', nome: 'Longevidade', publico: 'Mulheres a partir dos 40 anos, no climatério', duracao: '6 ou 12 meses',
+    texto: 'Hormônios, sono, humor, músculo, osso e coração avaliados em conjunto, da perimenopausa aos anos depois da menopausa.',
+    itens: ['Três ou cinco encontros com a Dra. Bartira', 'Medidas e exames comparados a cada encontro', 'Check-in semanal pelo app, com resposta da equipe'],
+    foto: { src: '/site/metamorfose.jpg', alt: 'Borboleta monarca deixando a crisálida' } },
+  { to: '/obesidade', nome: 'Obesidade', publico: 'Adultos com obesidade, ou sobrepeso com complicações', duracao: '10, 12 ou 24 meses',
+    texto: 'Tratamento da obesidade como doença crônica, com a trilha definida na avaliação e a fase de manutenção planejada desde o começo.',
+    itens: ['Trilha escolhida pela gravidade e pelas complicações', 'Até três metas suas, revistas ao longo do caminho', 'Check-in mensal pelo app, lido pela equipe'],
+    foto: { src: '/site/o-semana.jpg', alt: 'Cartão Minha semana no app, com as metas e os dias marcados' } },
+]
 
 /** As três dúvidas que mais aparecem na primeira consulta. */
 export const DUVIDAS_INICIAIS = [
@@ -97,15 +125,16 @@ export const PARA_QUEM: Array<{ tema: Tema; titulo: string; texto: string }> = [
   { tema: 'forca', titulo: 'Ossos, músculos e energia', texto: 'Prevenção de osteoporose e perda de massa muscular para envelhecer com força e autonomia.' },
 ]
 
+/** Como funciona o atendimento, para qualquer paciente, com ou sem programa. */
 export const PASSOS = [
-  { titulo: 'Antes da consulta', texto: 'Você recebe o questionário e o pedido de exames, para a consulta já começar com dados.' },
-  { titulo: 'Consulta', texto: 'Uma conversa longa sobre sua história, seus sintomas, seus exames e seus objetivos.' },
-  { titulo: 'Seu plano de cuidado', texto: 'Um plano por escrito, com medicações quando indicadas, alimentação, sono e movimento.' },
-  { titulo: 'Acompanhamento semanal', texto: 'Check-in toda semana pelo app e resposta da equipe às sextas-feiras.' },
+  { titulo: 'Antes da consulta', texto: 'Depois de agendar, você recebe o questionário e o pedido de exames. A consulta já começa com os resultados em mãos.' },
+  { titulo: 'Consulta', texto: 'Uma conversa longa sobre sua história, seus sintomas, seus exames e o que você quer mudar.' },
+  { titulo: 'Plano de cuidado por escrito', texto: 'Medicações quando indicadas, alimentação, sono e movimento, com o motivo de cada escolha.' },
+  { titulo: 'Acompanhamento', texto: 'Quando o caso pede seguimento próximo, um dos programas continua o cuidado por meses, com check-in pelo app.' },
 ]
 
 export const SOBRE = {
-  resumo: 'Endocrinologista em Natal há cerca de 20 anos, dedicada à saúde metabólica e hormonal, ao climatério e ao envelhecimento com saúde.',
+  resumo: 'Endocrinologista em Natal há cerca de 20 anos, dedicada à saúde metabólica e hormonal em adultos: obesidade, diabetes, tireoide, climatério e envelhecimento com saúde.',
   paragrafos: [
     'Decidi ser médica inspirada pelo meu pai. Aos 15 anos fui a uma consulta com um endocrinologista, achei tudo tão interessante que decidi ali a especialidade. Um ano depois eu estava na faculdade de medicina.',
     'Hoje atuo especialmente no cuidado de mulheres durante o climatério e no acompanhamento de pacientes com obesidade, diabetes, síndrome metabólica e outras condições endocrinológicas.',
@@ -142,43 +171,21 @@ export const APP_PACIENTE = [
   'Sua evolução em gráficos, encontro após encontro',
 ]
 
+/** Dúvidas gerais do consultório. As dúvidas sobre climatério ficam na página do Longevidade. */
 export const PERGUNTAS: Array<[string, string]> = [
-  ['Com que idade começa o climatério?', 'Na maioria das mulheres, a partir dos 40 anos, alguns anos antes da última menstruação. Pode começar antes, nos casos de menopausa precoce ou prematura.'],
-  ['Os sintomas passam sozinhos?', 'Alguns diminuem com os anos, outros persistem por muito tempo. Não é preciso esperar: existem tratamentos para cada caso.'],
-  ['Preciso estar na menopausa para participar?', 'Não. O programa atende mulheres na perimenopausa, quando os ciclos começam a mudar, e depois da menopausa.'],
-  ['O programa inclui terapia hormonal?', 'Só quando for indicada e segura para você. Essa decisão é tomada na consulta, depois da avaliação completa.'],
   ['Atende por plano de saúde?', 'Não. A consulta é particular, e emitimos nota fiscal para você pedir reembolso ao seu plano.'],
   ['Posso fazer as consultas on-line?', 'Sim. A teleconsulta atende pacientes de fora de Natal, inclusive fora do Brasil.'],
-  ['Atende homens?', 'Sim. O foco principal é a saúde da mulher, mas acompanho pacientes homens com obesidade, diabetes e outras condições endocrinológicas.'],
-  ['Tem consulta de retorno?', 'Não. Antes da consulta você recebe um questionário e o pedido de exames, para que o encontro já aconteça com os resultados em mãos.'],
-  ['Como funciona o check-in semanal?', 'Toda semana você responde algumas perguntas pelo app sobre sintomas, sono, hábitos e medicamentos. A equipe lê e responde às sextas-feiras.'],
+  ['Atende homens?', 'Sim. Acompanho homens adultos com obesidade, diabetes, alterações da tireoide e outras condições endocrinológicas. O programa Obesidade também é aberto a eles.'],
   ['Preciso levar exames na primeira consulta?', 'Depois de agendar, a equipe envia o pedido de exames e o questionário. Se você tiver exames recentes, traga também.'],
-  ['E se eu tiver um sintoma forte entre os encontros?', 'O app tem uma lista de sinais que não esperam a sexta-feira. Nesses casos, procure atendimento imediato e a equipe é avisada.'],
+  ['Tem consulta de retorno?', 'Não. Antes da consulta você recebe um questionário e o pedido de exames, para que o encontro já aconteça com os resultados em mãos.'],
+  ['Preciso entrar em um programa?', 'Não. A consulta é sempre o primeiro passo. Os programas são indicados para quem precisa de acompanhamento próximo por alguns meses, e isso é conversado depois da avaliação.'],
+  ['Como funciona o acompanhamento entre as consultas?', 'Quem participa de um programa responde check-ins pelo app, semanais no Longevidade e mensais no Obesidade. A equipe lê as respostas e avisa a doutora quando algo pede atenção.'],
 ]
 
-export type TemaSite = { slug: string; tema: Tema; titulo: string; resumo: string; corpo: string[] }
+/** programa: quando o tema tem um programa ligado, a página do tema mostra o atalho para ele. */
+export type TemaSite = { slug: string; tema: Tema; titulo: string; resumo: string; corpo: string[]; programa?: 'longevidade' | 'obesidade' }
 export const TEMAS: TemaSite[] = [
-  { slug: 'climaterio-e-menopausa', tema: 'fogacho', titulo: 'Climatério e menopausa',
-    resumo: 'O que muda no corpo, quanto tempo dura e o que dá para fazer.',
-    corpo: [
-      'Climatério é a fase de transição entre a vida reprodutiva e a vida depois da menopausa. Ela costuma começar alguns anos antes da última menstruação e pode trazer calorões, suor noturno, insônia, irritabilidade, queda da libido e ressecamento vaginal.',
-      'Menopausa é a data da última menstruação, confirmada depois de 12 meses sem ciclo. Cada mulher atravessa essa fase de um jeito, e os sintomas têm tratamento.',
-      'Na consulta avaliamos seus sintomas, seus exames e seus riscos para definir o que faz sentido para você.',
-    ] },
-  { slug: 'terapia-hormonal', tema: 'humor', titulo: 'Terapia hormonal',
-    resumo: 'Quando é indicada, quais são as opções e como avaliamos a segurança.',
-    corpo: [
-      'A terapia hormonal da menopausa é o tratamento mais eficaz para os calorões e ajuda no sono, no humor e na saúde dos ossos. Ela não é indicada para todas as mulheres.',
-      'Antes de qualquer prescrição avaliamos histórico pessoal e familiar, risco de trombose, risco cardiovascular e de câncer de mama. A via de uso e a dose são escolhidas caso a caso.',
-      'Para quem não pode ou não quer usar hormônios, existem outras opções de tratamento.',
-    ] },
-  { slug: 'peso-e-metabolismo', tema: 'metabolismo', titulo: 'Peso e metabolismo',
-    resumo: 'Por que o peso muda nessa fase e como cuidar sem fórmulas prontas.',
-    corpo: [
-      'Com a queda dos hormônios, a gordura tende a se acumular na barriga e o corpo perde massa muscular. Glicose, colesterol e pressão também podem mudar.',
-      'O cuidado começa pela avaliação: composição corporal, exames e hábitos. A partir dela montamos um plano de alimentação, movimento e, quando indicado, medicamentos.',
-    ] },
-  { slug: 'obesidade', tema: 'metabolismo', titulo: 'Obesidade e emagrecimento sustentável',
+  { slug: 'obesidade', tema: 'metabolismo', titulo: 'Obesidade e emagrecimento sustentável', programa: 'obesidade',
     resumo: 'Por que é tão difícil emagrecer e manter o peso, e como tratar com método.',
     corpo: [
       'Obesidade é uma doença crônica, com causas biológicas, hormonais e de comportamento. Força de vontade sozinha raramente resolve, e dietas muito restritivas costumam terminar em reganho de peso.',
@@ -191,6 +198,32 @@ export const TEMAS: TemaSite[] = [
       'Glicose alterada, triglicérides altos, pressão elevada e gordura abdominal costumam aparecer juntos. Esse conjunto aumenta o risco de doença do coração e merece cuidado cedo.',
       'O tratamento combina mudança de hábitos e medicamentos quando necessários, com metas claras e acompanhamento dos exames ao longo do tempo.',
     ] },
+  { slug: 'peso-e-metabolismo', tema: 'metabolismo', titulo: 'Peso e metabolismo', programa: 'obesidade',
+    resumo: 'Por que o peso muda ao longo da vida e como cuidar sem fórmulas prontas.',
+    corpo: [
+      'O peso responde a muitas coisas ao mesmo tempo: sono, estresse, medicamentos, hormônios e a perda de massa muscular que vem com a idade. Na mulher, a transição da menopausa tende a levar a gordura para a barriga.',
+      'Glicose, colesterol e pressão costumam mudar junto com o peso. O cuidado começa pela avaliação: composição corporal, exames e hábitos. A partir dela montamos um plano de alimentação, movimento e, quando indicado, medicamentos.',
+    ] },
+  { slug: 'tireoide', tema: 'metabolismo', titulo: 'Tireoide',
+    resumo: 'Hipotireoidismo, hipertireoidismo e nódulos.',
+    corpo: [
+      'Alterações da tireoide são comuns, principalmente em mulheres, e podem causar cansaço, ganho ou perda de peso, alteração do humor e do intestino. Os sintomas se parecem com os de outras condições, inclusive do climatério.',
+      'O diagnóstico é feito com exames e o tratamento é acompanhado de perto.',
+    ] },
+  { slug: 'climaterio-e-menopausa', tema: 'fogacho', titulo: 'Climatério e menopausa', programa: 'longevidade',
+    resumo: 'O que muda no corpo, quanto tempo dura e o que dá para fazer.',
+    corpo: [
+      'Climatério é a fase de transição entre a vida reprodutiva e a vida depois da menopausa. Ela costuma começar alguns anos antes da última menstruação e pode trazer calorões, suor noturno, insônia, irritabilidade, queda da libido e ressecamento vaginal.',
+      'Menopausa é a data da última menstruação, confirmada depois de 12 meses sem ciclo. Cada mulher atravessa essa fase de um jeito, e os sintomas têm tratamento.',
+      'Na consulta avaliamos seus sintomas, seus exames e seus riscos para definir o que faz sentido para você.',
+    ] },
+  { slug: 'terapia-hormonal', tema: 'humor', titulo: 'Terapia hormonal', programa: 'longevidade',
+    resumo: 'Quando é indicada, quais são as opções e como avaliamos a segurança.',
+    corpo: [
+      'A terapia hormonal da menopausa é o tratamento mais eficaz para os calorões e ajuda no sono, no humor e na saúde dos ossos. Ela não é indicada para todas as mulheres.',
+      'Antes de qualquer prescrição avaliamos histórico pessoal e familiar, risco de trombose, risco cardiovascular e de câncer de mama. A via de uso e a dose são escolhidas caso a caso.',
+      'Para quem não pode ou não quer usar hormônios, existem outras opções de tratamento.',
+    ] },
   { slug: 'prevencao-cardiovascular', tema: 'coracao', titulo: 'Prevenção cardiovascular',
     resumo: 'Colesterol, pressão e risco do coração ao longo do envelhecimento.',
     corpo: [
@@ -200,26 +233,21 @@ export const TEMAS: TemaSite[] = [
   { slug: 'sono', tema: 'sono', titulo: 'Sono e composição corporal',
     resumo: 'Insônia, despertares e cansaço durante o dia, e o efeito disso no peso e no músculo.',
     corpo: [
-      'Dormir mal é uma das queixas mais comuns no climatério. Calorões noturnos, ansiedade e apneia do sono estão entre as causas.',
+      'Dormir mal é uma queixa frequente no consultório, e fica ainda mais comum no climatério. Apneia do sono, ansiedade, calorões noturnos e hábitos da rotina estão entre as causas.',
       'Dormir pouco também altera o apetite, a glicose e a recuperação muscular. Usamos questionários validados para entender o seu sono e tratamos a causa junto com o sintoma.',
     ] },
-  { slug: 'saude-ossea', tema: 'forca', titulo: 'Saúde óssea e muscular',
+  { slug: 'saude-ossea', tema: 'forca', titulo: 'Saúde óssea e muscular', programa: 'longevidade',
     resumo: 'Prevenção de osteoporose, fraturas e perda de força.',
     corpo: [
       'Depois da menopausa a perda de massa óssea acelera. Avaliamos o risco de fratura com densitometria e o FRAX, além da ingestão de cálcio e vitamina D.',
       'Força muscular também é medida, porque músculos fortes protegem os ossos e a autonomia.',
-    ] },
-  { slug: 'tireoide', tema: 'metabolismo', titulo: 'Tireoide',
-    resumo: 'Hipotireoidismo, hipertireoidismo e nódulos.',
-    corpo: [
-      'Alterações da tireoide são comuns em mulheres e podem ter sintomas parecidos com os do climatério, como cansaço, ganho de peso e alteração do humor.',
-      'O diagnóstico é feito com exames e o tratamento é acompanhado de perto.',
     ] },
 ]
 
 /* ---------- Página do Programa Longevidade (sem valores) ---------- */
 export const PROGRAMA = {
   titulo: 'Programa Longevidade',
+  abertura: 'Acompanhamento de 6 ou 12 meses para mulheres que estão atravessando o climatério, da perimenopausa aos anos depois da menopausa. Para entender o que está mudando no corpo e cuidar disso com método.',
   sub: 'Uma jornada estruturada de cuidado, construída a partir dos seus pilares de saúde.',
   tese: 'Prescrever é a parte simples. Mudar sono, alimentação, força e rotina leva tempo, e não acontece em uma consulta. No programa, cada encontro parte do anterior: os dados são comparados e as mudanças se somam.',
   avulsa: ['Cada visita recomeça do zero', 'Exames lidos um de cada vez', 'Dúvidas guardadas até a próxima consulta', 'Orientação de memória, sem nada por escrito'],
@@ -291,7 +319,13 @@ export const PROGRAMA = {
     ['Urgência', 'Pronto-socorro, sem esperar o check-in', 'imediato'],
   ] as Array<[string, string, string]>,
   perguntas: [
+    ['Com que idade começa o climatério?', 'Na maioria das mulheres, a partir dos 40 anos, alguns anos antes da última menstruação. Pode começar antes, nos casos de menopausa precoce ou prematura.'],
+    ['Os sintomas passam sozinhos?', 'Alguns diminuem com os anos, outros persistem por muito tempo. Não é preciso esperar: existem tratamentos para cada caso.'],
+    ['Preciso estar na menopausa para participar?', 'Não. O programa atende mulheres na perimenopausa, quando os ciclos começam a mudar, e depois da menopausa.'],
+    ['O programa inclui terapia hormonal?', 'Só quando for indicada e segura para você. Essa decisão é tomada na consulta, depois da avaliação completa.'],
     ['Os exames estão incluídos?', 'Os exames de laboratório e de imagem são feitos fora, pelo plano de saúde ou particular. A solicitação, a leitura e a comparação fazem parte do programa.'],
+    ['Como funciona o check-in semanal?', 'Toda semana você responde algumas perguntas pelo app sobre sintomas, sono, hábitos e medicamentos. A equipe lê e responde às sextas-feiras.'],
+    ['E se eu tiver um sintoma forte entre os encontros?', 'O app tem uma lista de sinais que não esperam a sexta-feira. Nesses casos, procure atendimento imediato e a equipe é avisada.'],
     ['A consulta inicial faz parte do programa?', 'Não. Ela é a avaliação completa que vem antes, e é nela que conversamos se o programa faz sentido para você.'],
     ['Posso trocar de formato depois?', 'Sim. É possível começar no Essencial e ampliar, conversando com a equipe.'],
     ['Como falo com a equipe entre os encontros?', 'Pelo check-in do app, toda semana. É por ele que a equipe acompanha você e responde.'],

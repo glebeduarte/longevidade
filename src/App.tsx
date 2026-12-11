@@ -1,5 +1,5 @@
 import { Emails } from './pages/painel/emails'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthProvider'
 import { LayoutApp, LayoutPainel, Protegido } from './layouts/layouts'
 import { DefinirSenha, Entrar, Esqueci } from './pages/auth'
@@ -27,8 +27,11 @@ export default function App() {
           <Route element={<LayoutSite />}>
             <Route path="/" element={<SiteInicio />} />
             <Route path="/sobre" element={<SiteSobre />} />
-            <Route path="/programa" element={<SitePrograma />} />
-            <Route path="/programa-obesidade" element={<SiteObesidade />} />
+            <Route path="/longevidade" element={<SitePrograma />} />
+            <Route path="/obesidade" element={<SiteObesidade />} />
+            {/* Endereços antigos dos programas */}
+            <Route path="/programa" element={<Navigate to="/longevidade" replace />} />
+            <Route path="/programa-obesidade" element={<Navigate to="/obesidade" replace />} />
             <Route path="/temas" element={<SiteTemas />} />
             <Route path="/temas/:slug" element={<SiteTema />} />
             <Route path="/conteudos" element={<SiteConteudos />} />

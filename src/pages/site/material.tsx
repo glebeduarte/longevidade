@@ -147,7 +147,7 @@ export function LandingMaterial() {
                 {arquivo
                   ? <a href={urlMaterial(arquivo)} target="_blank" rel="noreferrer" className="site-btn !h-14"><Download className="w-5 h-5" />Baixar {m.tipo.toLowerCase()}</a>
                   : <p className="text-[14px] rounded-lg bg-tom px-4 py-3">O arquivo será enviado para o seu e-mail assim que estiver pronto.</p>}
-                <Link to="/programa" className="inline-flex items-center gap-2 text-[14px] text-cafe hover:underline underline-offset-4">Conheça o programa Longevidade<ArrowRight className="w-4 h-4" /></Link>
+                <Link to="/longevidade" className="inline-flex items-center gap-2 text-[14px] text-cafe hover:underline underline-offset-4">Conheça o programa Longevidade<ArrowRight className="w-4 h-4" /></Link>
               </div>
             ) : (
               <form onSubmit={enviar} className="flex flex-col gap-4" noValidate>

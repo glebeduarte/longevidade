@@ -23,7 +23,7 @@ const NOME_PUBLICO = Object.fromEntries(PUBLICOS.map(([k, r]) => [k, r])) as Rec
 const NOVA = { assunto: '', rotulo: 'Dra. Bartira Rebouças', titulo: '', texto: 'Olá, {nome}!\n\n', destaque: '', botao_texto: '', botao_link: '', previa: '', publico: 'leads' as Publico, landing_id: null as string | null }
 type Form = typeof NOVA & { id?: string }
 
-const LINKS: Array<[string, string]> = [['/contato', 'Agendar consulta'], ['/programa', 'Conhecer o programa'], ['/conteudos', 'Ver os materiais'], ['/app', 'Abrir o app']]
+const LINKS: Array<[string, string]> = [['/contato', 'Agendar consulta'], ['/longevidade', 'Programa Longevidade'], ['/obesidade', 'Programa Obesidade'], ['/conteudos', 'Ver os materiais'], ['/app', 'Abrir o app']]
 
 export function Emails() {
   const [lista, setLista] = useState<Campanha[] | null>(null)

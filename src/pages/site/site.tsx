@@ -3,8 +3,9 @@ import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
 import { ArrowRight, Check, ChevronDown, ClipboardList, FileText, LineChart, Smartphone, Stethoscope, Target, type LucideIcon, Clock, MapPin, Menu, MessageCircle, Phone, X } from 'lucide-react'
 import { useAuth } from '../../auth/AuthProvider'
 import {
-  CONTATO, DEPOIMENTOS, DUVIDAS_INICIAIS, FASES, INICIO, LOCAIS, NAV, OBESIDADE, PERGUNTAS, PROGRAMA, SOBRE, TEMAS, linkWhatsapp,
+  AREAS, CONTATO, DEPOIMENTOS, DUVIDAS_INICIAIS, FASES, INICIO, LOCAIS, NAV, OBESIDADE, PASSOS, PERGUNTAS, PROGRAMA, PROGRAMAS_RESUMO, SOBRE, TEMAS, linkWhatsapp,
 } from '../../lib/site'
+import { Icone } from '../../components/icones'
 import { Livro, useMateriais } from './material'
 
 /* Imagens do site: fotos da doutora, aplicações da marca e a metamorfose em vídeo. */
@@ -124,7 +125,7 @@ function Rodape({ area }: { area: { to: string; r: string } }) {
           <div className="flex flex-col gap-5 max-w-[34ch]">
             <Marca claro />
             <p className="site-display text-[24px] leading-snug text-creme">Ciência e acolhimento</p>
-            <p className="text-creme/75 leading-relaxed">Endocrinologista em Natal. Saúde metabólica, hormonal e longevidade feminina.</p>
+            <p className="text-creme/75 leading-relaxed">Endocrinologista em Natal. Obesidade, diabetes, tireoide, climatério e prevenção, em adultos.</p>
             <p className={ROTULO_RODAPE}>{CONTATO.crm} · {CONTATO.rqe}</p>
             <div><Agendar className="!h-11 !px-5 !text-[14px]" /></div>
           </div>
@@ -213,18 +214,18 @@ export function LayoutSite() {
   return (
     <div className="site min-h-svh bg-fundo text-texto flex flex-col">
       <header className={`topo sticky top-0 z-30 bg-fundo `}>
-        <div className="site-wrap h-[80px] flex items-center gap-6">
+        <div className="site-wrap h-[80px] flex items-center gap-3 sm:gap-6">
           <Marca />
-          <nav className="hidden lg:flex items-center gap-1 ml-auto" aria-label="Principal">
+          <nav className="hidden xl:flex items-center gap-1 ml-auto" aria-label="Principal">
             {NAV.map(([to, r]) => (
-              <NavLink key={to} to={to} className={({ isActive }) => `px-2.5 xl:px-3.5 h-10 inline-flex items-center rounded-full text-[14px] xl:text-[15px] whitespace-nowrap transition-colors ${isActive ? 'bg-tom text-texto' : 'text-apoio hover:text-texto hover:bg-tom/60'}`}>{r}</NavLink>
+              <NavLink key={to} to={to} className={({ isActive }) => `px-3 2xl:px-3.5 h-10 inline-flex items-center rounded-full text-[15px] whitespace-nowrap transition-colors ${isActive ? 'bg-tom text-texto' : 'text-apoio hover:text-texto hover:bg-tom/60'}`}>{r}</NavLink>
             ))}
           </nav>
-          <div className="hidden lg:flex items-center gap-4 shrink-0">
-            <Link to={area.to} className="hidden xl:inline text-[15px] text-apoio hover:text-texto transition-colors whitespace-nowrap">{area.r}</Link>
+          <div className="hidden xl:flex items-center gap-4 shrink-0">
+            <Link to={area.to} className="hidden min-[1400px]:inline text-[15px] text-apoio hover:text-texto transition-colors whitespace-nowrap">{area.r}</Link>
             <Agendar rotulo="Agendar" className="!h-11 !px-5 !text-[14px] whitespace-nowrap" />
           </div>
-          <button className="lg:hidden ml-auto shrink-0 h-11 px-3.5 inline-flex items-center gap-2 rounded-full bg-tom text-[15px]" onClick={() => setMenu(true)} aria-expanded={menu} aria-label="Abrir menu">
+          <button className="xl:hidden ml-auto shrink-0 h-11 px-3.5 inline-flex items-center gap-2 rounded-full bg-tom text-[15px]" onClick={() => setMenu(true)} aria-expanded={menu} aria-label="Abrir menu">
             <Menu className="w-5 h-5" />Menu
           </button>
         </div>
@@ -299,20 +300,41 @@ export function SiteInicio() {
       <div aria-hidden="true" className="textura absolute inset-y-0 left-0 w-[58%] hidden lg:block" />
       <div className="site-wrap relative grid lg:grid-cols-12 gap-x-6 gap-y-10 items-center lg:min-h-[calc(100svh-80px)] pt-6 pb-16 lg:py-10">
         <div className="rv lg:col-span-6 flex flex-col">
-          <h1 className="site-display text-[clamp(48px,6vw,96px)] max-w-[11ch]">Ciência e acolhimento</h1>
-          <p className="mt-7 text-[clamp(17px,1.35vw,20px)] leading-relaxed max-w-[40ch]">Sou a Dra. Bartira Rebouças, endocrinologista em Natal. Cuido da saúde metabólica e hormonal, com atenção especial às mulheres no climatério, usando exames, escuta e um plano de cuidado por escrito.</p>
-          <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-4"><Agendar /><a href="#programa" className="site-link text-[17px]">Como eu acompanho você</a></div>
+          <h1 className="site-display text-[clamp(48px,6vw,96px)] max-w-[11ch]">{INICIO.titulo}</h1>
+          <p className="mt-7 text-[clamp(17px,1.35vw,20px)] leading-relaxed max-w-[42ch]">{INICIO.apresentacao}</p>
+          <ul className="mt-7 flex flex-wrap gap-2" aria-label="Alguns dos temas que eu trato">
+            {INICIO.atalhos.map(([r, to]) => <li key={to}><Link to={to} className="inline-flex h-10 items-center rounded-full bg-tom px-4 text-[15px] text-apoio hover:bg-ativo hover:text-texto transition-colors">{r}</Link></li>)}
+          </ul>
+          <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-4"><Agendar /><a href="#areas" className="site-link text-[17px]">Como posso ajudar</a></div>
           <p className="mt-10 text-[14px] text-apoio">{CONTATO.crm} · {CONTATO.rqe} · Clínica Equilibre e Instituto Espinel</p>
         </div>
         <div className="lg:col-start-8 lg:col-span-5"><Prova f={FOTOS.retrato} abre className="aspect-[4/5] max-h-[82svh]" /></div>
       </div>
     </section>
 
-    {/* 2. Identificação: palco leve, o vídeo fica enquanto os sintomas passam */}
-    <Reconhece />
+    {/* 2. As três frentes do consultório */}
+    <Areas />
     <DuvidasIniciais />
 
     {/* 3. Quem é a Bartira */}
+    <QuemCuida />
+
+    {/* 4. Como funciona o atendimento, com ou sem programa */}
+    <ComoCuido />
+
+    {/* 5. Os dois programas, lado a lado */}
+    <Programas />
+
+    <Depoimentos />
+    <MateriaisHome />
+    <Perguntas />
+    <Fechamento />
+  </>)
+}
+
+/** Quem vai cuidar de você: faixa café com a foto, a apresentação e os dados. */
+function QuemCuida() {
+  return (
     <section className="bg-cafe text-creme relative overflow-hidden" aria-labelledby="t-quem">
       <div aria-hidden="true" className="textura textura-clara absolute inset-0" />
       <div className="site-wrap relative grid lg:grid-cols-12 gap-x-6 gap-y-12 py-[clamp(90px,11vw,180px)] items-center">
@@ -324,30 +346,117 @@ export function SiteInicio() {
           <dl className="grid grid-cols-2 gap-x-8 gap-y-4 mt-2 text-[16px]">
             <div><dt className="text-areia text-[14px]">Especialidade</dt><dd>Endocrinologia e metabologia</dd></div>
             <div><dt className="text-areia text-[14px]">Registro</dt><dd>{CONTATO.crm} · {CONTATO.rqe}</dd></div>
-            <div><dt className="text-areia text-[14px]">Foco</dt><dd>Saúde metabólica, climatério e longevidade</dd></div>
-            <div><dt className="text-areia text-[14px]">Atende em</dt><dd>{LOCAIS.map(l => l.nome).join(' e ')}, Natal</dd></div>
+            <div><dt className="text-areia text-[14px]">Atende</dt><dd>Adultos, mulheres e homens</dd></div>
+            <div><dt className="text-areia text-[14px]">Atende em</dt><dd>{LOCAIS.map(l => l.nome).join(' e ')}, Natal, e teleconsulta</dd></div>
           </dl>
           <div className="mt-2"><Agendar /></div>
         </div>
       </div>
     </section>
+  )
+}
 
-    <TemasLista />
+/** As três frentes do consultório, cada uma com os seus temas e, quando existe, o programa ligado. */
+function Areas() {
+  return (
+    <section id="areas" className="bg-tom scroll-mt-20" aria-labelledby="t-areas">
+      <div className="site-wrap py-[clamp(80px,10vw,160px)]">
+        <div className="rv grid lg:grid-cols-12 gap-x-6 gap-y-5 items-end">
+          <h2 id="t-areas" className="site-h2 lg:col-span-6">Como posso ajudar</h2>
+          <p className="text-[17px] lg:col-start-8 lg:col-span-5">Hormônios e metabolismo se influenciam o tempo todo. Por isso a consulta olha o conjunto, mesmo quando você chega por um motivo só.</p>
+        </div>
+        <ul className="rv mt-12 grid md:grid-cols-3 gap-4">
+          {AREAS.map(a => (
+            <li key={a.titulo} className="bg-folha p-7 lg:p-8 flex flex-col">
+              <Icone tema={a.tema} tamanho={52} fundo />
+              <h3 className="mt-6 site-display text-[clamp(28px,2.4vw,36px)] leading-tight">{a.titulo}</h3>
+              <p className="mt-3 text-[16px] leading-relaxed">{a.texto}</p>
+              <ul className="mt-6 flex flex-col border-t border-areia/60">
+                {a.temas.map(s => TEMAS.find(t => t.slug === s)).filter(Boolean).map(t => (
+                  <li key={t!.slug} className="border-b border-areia/60">
+                    <Link to={`/temas/${t!.slug}`} className="group flex items-center gap-3 py-3.5 text-[16px] hover:text-cobre transition-colors">
+                      <span className="flex-1">{t!.titulo}</span><ArrowRight className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-1" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-auto pt-7">
+                {a.programa
+                  ? <Link to={a.programa.to} className="site-link text-[16px]">Conhecer o {a.programa.r}</Link>
+                  : <Link to="/temas" className="site-link text-[16px]">Ver todos os temas</Link>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
 
-    {/* 4. O que muda para você: a fase */}
-    <QualFase />
+/** Como funciona o atendimento, em quatro passos, para qualquer paciente. */
+function ComoCuido({ titulo = 'Como funciona o atendimento' }: { titulo?: string }) {
+  const icones: LucideIcon[] = [ClipboardList, Stethoscope, FileText, LineChart]
+  return (
+    <section className="site-wrap py-[clamp(80px,10vw,160px)]" aria-labelledby="t-cuido">
+      <div className="rv grid lg:grid-cols-12 gap-x-6 gap-y-5 items-end">
+        <h2 id="t-cuido" className="site-h2 lg:col-span-6">{titulo}</h2>
+        <p className="text-[17px] lg:col-start-8 lg:col-span-5">O mesmo caminho para qualquer motivo de consulta: chegar com dados, sair com um plano por escrito e saber o que vem depois.</p>
+      </div>
+      <ol className="rv mt-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-12">
+        {PASSOS.map((p, i) => {
+          const I = icones[i]
+          return (
+            <li key={p.titulo} className="flex flex-col border-t border-areia pt-6">
+              <div className="flex items-center justify-between">
+                <span className="w-12 h-12 rounded-full bg-tom grid place-items-center"><I className="w-5 h-5" strokeWidth={1.6} /></span>
+                <span className="site-display text-[20px] text-apoio tabular-nums">{String(i + 1).padStart(2, '0')}</span>
+              </div>
+              <h3 className="mt-6 site-display text-[clamp(24px,2vw,30px)] leading-tight">{p.titulo}</h3>
+              <p className="mt-3 text-[16px] leading-relaxed">{p.texto}</p>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
 
-    {/* 5. O programa em etapas */}
-    <Jornada />
-
-    {/* 6. O programa Obesidade */}
-    <JornadaObesidade />
-
-    <Depoimentos />
-    <MateriaisHome />
-    <Perguntas />
-    <Fechamento />
-  </>)
+/** Os dois programas lado a lado. Com "apenas", mostra só um (páginas de tema). */
+function Programas({ apenas, titulo = 'Programas de acompanhamento' }: { apenas?: string; titulo?: string }) {
+  const lista = PROGRAMAS_RESUMO.filter(p => !apenas || p.to === apenas)
+  const um = lista.length === 1
+  return (
+    <section id="programas" className="bg-tom/70 scroll-mt-20" aria-labelledby="t-programas">
+      <div className="site-wrap py-[clamp(80px,10vw,160px)]">
+        <div className="rv grid lg:grid-cols-12 gap-x-6 gap-y-5 items-end">
+          <h2 id="t-programas" className="site-h2 lg:col-span-6">{titulo}</h2>
+          <p className="text-[17px] lg:col-start-8 lg:col-span-5">{um
+            ? 'Para quem precisa de acompanhamento próximo por alguns meses. A consulta vem antes, e é nela que conversamos se o programa faz sentido.'
+            : 'A consulta é sempre o primeiro passo. Para quem precisa de acompanhamento próximo por alguns meses, existem dois programas, com começo, meio e fim.'}</p>
+        </div>
+        <ul className={`rv mt-12 grid gap-5 ${um ? '' : 'lg:grid-cols-2'}`}>
+          {lista.map(p => (
+            <li key={p.to} className={`bg-folha ${um ? 'grid md:grid-cols-2' : 'flex flex-col'}`}>
+              <Link to={p.to} className="entrega group block" tabIndex={-1} aria-hidden="true">
+                <div className={`prova ${um ? 'aspect-[4/3] md:aspect-auto md:h-full' : 'aspect-[16/9]'}`}><img src={p.foto.src} alt="" loading="lazy" /></div>
+              </Link>
+              <div className="p-7 lg:p-9 flex flex-col">
+                <p className="text-[13px] uppercase tracking-[0.2em] text-apoio">Programa</p>
+                <h3 className="mt-2 site-display text-[clamp(36px,3.2vw,52px)] leading-none">{p.nome}</h3>
+                <dl className="mt-6 grid sm:grid-cols-2 gap-x-6 gap-y-3 text-[15px]">
+                  <div><dt className="text-apoio">Para quem</dt><dd className="font-medium">{p.publico}</dd></div>
+                  <div><dt className="text-apoio">Duração</dt><dd className="font-medium">{p.duracao}</dd></div>
+                </dl>
+                <p className="mt-6 text-[17px] leading-relaxed">{p.texto}</p>
+                <ul className="mt-5 flex flex-col gap-2.5 text-[16px]">{p.itens.map(x => <li key={x} className="flex gap-3"><Check className="w-5 h-5 text-oliva shrink-0 mt-0.5" />{x}</li>)}</ul>
+                <div className="mt-auto pt-8"><Link to={p.to} className="site-btn">Conhecer o programa<ArrowRight className="w-4 h-4" /></Link></div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
 }
 
 /** As três perguntas mais comuns na primeira consulta. */
@@ -372,7 +481,7 @@ function DuvidasIniciais() {
 /** Depoimentos: levam às avaliações públicas, sem reescrever o que as pacientes disseram. */
 function Depoimentos() {
   return (
-    <section className="bg-areia/50" aria-labelledby="t-depo">
+    <section aria-labelledby="t-depo">
       <div className="site-wrap py-[clamp(80px,10vw,150px)]">
         <div className="rv grid lg:grid-cols-12 gap-8 items-end">
           <div className="lg:col-span-7">
@@ -386,7 +495,7 @@ function Depoimentos() {
         </div>
         <ul className="rv mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {DEPOIMENTOS.itens.map(d => (
-            <li key={d.autor} className="bg-fundo p-8 flex flex-col gap-5">
+            <li key={d.autor} className="bg-tom p-8 flex flex-col gap-5">
               <p className="site-display text-[24px] leading-snug">“{d.texto}”</p>
               <p className="mt-auto text-[15px] text-apoio">{d.autor} · {d.data} · Doctoralia</p>
             </li>
@@ -399,7 +508,8 @@ function Depoimentos() {
 }
 
 /** Você se reconhece? Duas colunas: o vídeo fica parado enquanto as frases passam. */
-function Reconhece() {
+/** Sem foto, usa o vídeo da metamorfose; na página do Longevidade a abertura já tem o vídeo, então entra uma foto. */
+function Reconhece({ foto }: { foto?: Foto }) {
   const frases = [
     ['Acorda de madrugada ', 'com calor', ' e não consegue voltar a dormir.'],
     ['Sente um ', 'cansaço que não passa', ' nem nos fins de semana.'],
@@ -415,7 +525,9 @@ function Reconhece() {
           <div className="lg:sticky lg:top-28">
             <h2 id="t-reconhece" className="rv site-h2">Você se reconhece?</h2>
             <p className="rv mt-4 text-[17px] max-w-[36ch]">Muitas mulheres chegam ao consultório achando que estão sozinhas nisso.</p>
-            <Prova f={QUADRO_VIDEO} video={VIDEO.video} className="mt-10 aspect-[4/3] hidden lg:block" legenda={VIDEO.legenda} />
+            {foto
+              ? <Prova f={foto} className="mt-10 aspect-[4/5] max-w-[440px] hidden lg:block" />
+              : <Prova f={QUADRO_VIDEO} video={VIDEO.video} className="mt-10 aspect-[4/3] hidden lg:block" legenda={VIDEO.legenda} />}
           </div>
         </div>
         <div className="lg:col-start-7 lg:col-span-6 flex flex-col">
@@ -460,7 +572,7 @@ function Jornada({ titulo = 'O programa Longevidade', cta = true }: { titulo?: s
               </li>
             ))}
           </ol>
-          {cta && <div className="rv mt-10 flex flex-wrap items-center gap-6"><Link to="/programa" className="site-btn">Conhecer o programa<ArrowRight className="w-4 h-4" /></Link><span className="text-[15px] text-apoio">Formatos de 6 ou 12 meses</span></div>}
+          {cta && <div className="rv mt-10 flex flex-wrap items-center gap-6"><Link to="/longevidade" className="site-btn">Conhecer o programa<ArrowRight className="w-4 h-4" /></Link><span className="text-[15px] text-apoio">Formatos de 6 ou 12 meses</span></div>}
         </div>
         <div className="lg:col-start-8 lg:col-span-5">
           <div className="lg:sticky lg:top-28 relative aspect-[4/5] bg-areia overflow-hidden">
@@ -479,30 +591,39 @@ function Jornada({ titulo = 'O programa Longevidade', cta = true }: { titulo?: s
 
 
 
-/** Temas em duas colunas de links. */
-function TemasLista() {
+/** Todos os temas, agrupados pelas três frentes do consultório. */
+function TemasLista({ titulo = 'O que eu trato' }: { titulo?: string }) {
   return (
-    <section className="site-wrap py-[clamp(80px,10vw,160px)] grid lg:grid-cols-12 gap-x-6 gap-y-10" aria-labelledby="t-temas">
-      <div className="rv lg:col-span-4">
-        <h2 id="t-temas" className="site-h2">O que eu trato</h2>
-        <p className="mt-5 text-[17px] max-w-[34ch]">Sintomas e condições que mudam com os hormônios. Cada tema tem um texto curto para ler antes da consulta.</p>
+    <section className="site-wrap py-[clamp(80px,10vw,160px)]" aria-labelledby="t-temas">
+      <div className="rv grid lg:grid-cols-12 gap-x-6 gap-y-5 items-end">
+        <h2 id="t-temas" className="site-h2 lg:col-span-6">{titulo}</h2>
+        <p className="text-[17px] lg:col-start-8 lg:col-span-5">Cada tema tem um texto curto para ler antes da consulta.</p>
       </div>
-      <div className="rv lg:col-span-8 grid md:grid-cols-2 gap-x-10">
-        {TEMAS.map(t => (
-          <Link key={t.slug} to={`/temas/${t.slug}`} className="group py-5">
-            <span className="flex items-center gap-3 site-display text-[clamp(24px,2vw,30px)] group-hover:text-cobre transition-colors">{t.titulo}<ArrowRight className="w-5 h-5 shrink-0 transition-transform group-hover:translate-x-1" /></span>
-            <span className="block mt-1.5 text-[16px] text-apoio max-w-[44ch]">{t.resumo}</span>
-          </Link>
+      <div className="mt-12 grid lg:grid-cols-3 gap-x-10 gap-y-14">
+        {AREAS.map(a => (
+          <div key={a.titulo} className="rv">
+            <div className="flex items-center gap-4 pb-5 border-b border-areia">
+              <Icone tema={a.tema} tamanho={36} fundo />
+              <h3 className="text-[14px] uppercase tracking-[0.2em] text-apoio">{a.titulo}</h3>
+            </div>
+            {a.temas.map(s => TEMAS.find(t => t.slug === s)).filter(Boolean).map(t => (
+              <Link key={t!.slug} to={`/temas/${t!.slug}`} className="group block py-5 border-b border-areia/60">
+                <span className="flex items-center gap-3 site-display text-[clamp(24px,2vw,30px)] leading-tight group-hover:text-cobre transition-colors">{t!.titulo}<ArrowRight className="w-5 h-5 shrink-0 transition-transform group-hover:translate-x-1" /></span>
+                <span className="block mt-1.5 text-[16px] text-apoio max-w-[44ch]">{t!.resumo}</span>
+              </Link>
+            ))}
+            {a.programa && <Link to={a.programa.to} className="site-link inline-block mt-6 text-[16px]">{a.programa.r}</Link>}
+          </div>
         ))}
       </div>
-      <div className="rv lg:col-start-5 lg:col-span-8"><Agendar /></div>
+      <div className="rv mt-14"><Agendar /></div>
     </section>
   )
 }
 const TemasMenu = TemasLista
 
 /** Dúvidas: perguntas abertas uma a uma, ao lado de duas provas. */
-function Fichas({ itens, titulo, id, link = { to: '/programa', r: 'Ver o programa' }, foto = FOTOS.inicio }: { itens: Array<[string, string]>; titulo: string; id: string; link?: { to: string; r: string }; foto?: Foto }) {
+function Fichas({ itens, titulo, id, link = { to: '/temas', r: 'O que eu trato' }, foto = FOTOS.inicio }: { itens: Array<[string, string]>; titulo: string; id: string; link?: { to: string; r: string }; foto?: Foto }) {
   return (
     <section className="bg-tom" aria-labelledby={id}>
       <div className="site-wrap grid lg:grid-cols-12 gap-x-6 gap-y-14 py-[clamp(80px,10vw,160px)]">
@@ -636,7 +757,7 @@ export function SiteSobre() {
   usePagina('Sobre', SOBRE.resumo)
   return (<>
     <Cabeca titulo="Dra. Bartira Rebouças" texto={SOBRE.resumo} f={FOTOS.retrato}>
-      <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-4"><Agendar /><Link to="/programa" className="site-link text-[17px]">O programa Longevidade</Link></div>
+      <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-4"><Agendar /><a href="#areas" className="site-link text-[17px]">Como posso ajudar</a></div>
       <p className="mt-10 text-[14px] text-apoio">{CONTATO.crm} · {CONTATO.rqe} · Natal</p>
     </Cabeca>
     <section className="bg-cafe text-creme relative overflow-hidden" aria-labelledby="t-porque">
@@ -656,7 +777,9 @@ export function SiteSobre() {
         </div>
       </div>
     </section>
-    <Jornada titulo="Como eu acompanho você" />
+    <Areas />
+    <ComoCuido titulo="Como eu atendo" />
+    <Programas />
     <MateriaisHome />
     <Fechamento />
   </>)
@@ -666,14 +789,17 @@ export function SiteSobre() {
 const marca = (v: string | boolean, claro = false) => v === true ? <Check className={`w-5 h-5 mx-auto ${claro ? 'text-creme' : 'text-oliva'}`} aria-label="incluído" /> : v === false ? <span className={claro ? 'text-creme/60' : 'text-apoio/60'} aria-label="não incluído">·</span> : v
 
 export function SitePrograma() {
-  usePagina('Programa Longevidade', 'Jornada estruturada de cuidado: avaliação dos pilares de saúde, encontros, medidas comparadas, plano de cuidado por escrito e check-in semanal.')
+  usePagina('Programa Longevidade', 'Acompanhamento de 6 ou 12 meses para mulheres no climatério, com a Dra. Bartira Rebouças em Natal: pilares de saúde, medidas comparadas, plano de cuidado por escrito e check-in semanal.')
   const P = PROGRAMA
   return (<>
     <>
-      <Cabeca titulo={P.titulo} texto={P.tese} f={QUADRO_VIDEO} video={VIDEO.video}>
+      <Cabeca titulo={P.titulo} texto={P.abertura} f={QUADRO_VIDEO} video={VIDEO.video}>
         <p className="mt-5 text-[clamp(19px,1.5vw,23px)] leading-snug max-w-[30ch] font-medium">{P.sub}</p>
         <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-4"><Agendar rotulo="Quero falar com a equipe" /><a href="#comparativo" className="site-link text-[17px]">Ver os formatos</a></div>
       </Cabeca>
+      {/* O climatério: identificação e fase, antes de apresentar o programa */}
+      <Reconhece foto={FOTOS.apresentacao} />
+      <QualFase />
       <Jornada titulo="Como o programa acontece" cta={false} />
       <Duo f={FOTOS.checkin} inverso rotulo="t-medidas">
         <div className="rv lg:col-span-full mb-[clamp(60px,8vw,120px)]"><h2 id="t-pilares" className="site-h2">{P.pilares.titulo}</h2>
@@ -735,7 +861,8 @@ export function SitePrograma() {
     </section>
 
     <section className="site-wrap py-[clamp(90px,11vw,180px)]" aria-labelledby="t-diferenca">
-      <div className="rv max-w-3xl"><h2 id="t-diferenca" className="site-h2">Consulta avulsa ou programa</h2></div>
+      <div className="rv max-w-3xl"><h2 id="t-diferenca" className="site-h2">Consulta avulsa ou programa</h2>
+        <p className="mt-4 text-[18px] max-w-[56ch]">{P.tese}</p></div>
       <div className="rv mt-12 grid md:grid-cols-[1fr_auto_1.15fr] gap-6 items-stretch">
         <div className="bg-tom p-7">
           <h3 className="site-display text-[32px]">Consulta avulsa</h3>
@@ -804,7 +931,7 @@ export function SitePrograma() {
       </div>
     </section>
 
-    <Fichas itens={P.perguntas} titulo="Dúvidas sobre o programa" id="t-faq-p" />
+    <Fichas itens={P.perguntas} titulo="Dúvidas sobre o climatério e o programa" id="t-faq-p" link={{ to: '/obesidade', r: 'Conhecer também o Obesidade' }} />
 
     <section className="relative" aria-labelledby="t-fim-p">
       <div className="relative h-[70svh] lg:h-[80svh] overflow-hidden">
@@ -858,7 +985,7 @@ function JornadaObesidade({ titulo = 'O programa Obesidade', cta = true }: { tit
               )
             })}
           </ol>
-          {cta && <div className="rv mt-10 flex flex-wrap items-center gap-6"><Link to="/programa-obesidade" className="site-btn">Conhecer o programa<ArrowRight className="w-4 h-4" /></Link><span className="text-[15px] text-apoio">Trilhas de 10, 12 ou 24 meses</span></div>}
+          {cta && <div className="rv mt-10 flex flex-wrap items-center gap-6"><Link to="/obesidade" className="site-btn">Conhecer o programa<ArrowRight className="w-4 h-4" /></Link><span className="text-[15px] text-apoio">Trilhas de 10, 12 ou 24 meses</span></div>}
         </div>
         <div className="lg:col-start-8 lg:col-span-5">
           <div className="lg:sticky lg:top-28 relative aspect-[4/5] bg-areia overflow-hidden">
@@ -874,11 +1001,11 @@ function JornadaObesidade({ titulo = 'O programa Obesidade', cta = true }: { tit
         <div className="site-wrap mt-[clamp(70px,8vw,120px)]">
           <div className="rv flex flex-wrap items-end justify-between gap-4">
             <h3 className="site-display text-[clamp(30px,2.6vw,40px)]">O que você recebe no programa</h3>
-            <Link to="/programa-obesidade#entregas" className="site-link text-[16px]">Ver cada entrega</Link>
+            <Link to="/obesidade#entregas" className="site-link text-[16px]">Ver cada entrega</Link>
           </div>
           <ul className="rv mt-8 grid grid-cols-2 lg:grid-cols-6 gap-4">
             {OBESIDADE.entregas.map(([t], i) => (
-              <li key={t}><Link to="/programa-obesidade#entregas" className="entrega group block">
+              <li key={t}><Link to="/obesidade#entregas" className="entrega group block">
                 <div className="prova aspect-[4/3]"><img src={`/site/${ENTREGAS_OB[i]}.jpg`} alt={`Exemplo: ${t}`} loading="lazy" /></div>
                 <p className="mt-3 text-[15px] font-medium leading-snug">{t}</p>
               </Link></li>
@@ -1001,19 +1128,19 @@ export function SiteObesidade() {
       </div>
     </section>
 
-    <Fichas itens={O.perguntas} titulo="Dúvidas sobre o programa" id="t-faq-ob" link={{ to: '/programa', r: 'Conhecer também o Longevidade' }} foto={FOTOS.retrato} />
+    <Fichas itens={O.perguntas} titulo="Dúvidas sobre o programa" id="t-faq-ob" link={{ to: '/longevidade', r: 'Conhecer também o Longevidade' }} foto={FOTOS.retrato} />
     <Fechamento />
   </>)
 }
 
 // ---------- Temas ----------
 export function SiteTemas() {
-  usePagina('Temas', 'Climatério, menopausa, terapia hormonal, peso, sono, saúde óssea e tireoide.')
+  usePagina('O que eu trato', 'Obesidade, diabetes, tireoide, climatério e menopausa, terapia hormonal, prevenção cardiovascular, saúde óssea e sono.')
   return (<>
-    <Abertura titulo="Temas" texto="Textos curtos sobre o que mais aparece no consultório. Conteúdo informativo, que não substitui a consulta." />
-    <TemasMenu />
+    <Abertura titulo="O que eu trato" texto="Hormônios e metabolismo em adultos, organizados em três áreas. Conteúdo informativo, que não substitui a avaliação médica." />
+    <TemasMenu titulo="Temas por área" />
+    <Programas />
     <MateriaisHome />
-    <Jornada titulo="Como eu acompanho você" />
     <Fechamento />
   </>)
 }
@@ -1023,8 +1150,10 @@ export function SiteTema() {
   const t = TEMAS.find(x => x.slug === slug)
   usePagina(t?.titulo ?? 'Tema', t?.resumo ?? '')
   if (!t) return <Abertura titulo="Tema não encontrado" texto="Volte para a lista de temas." />
-  const foto = [FOTOS.checkin, FOTOS.mapa, FOTOS.protocolo, FOTOS.retrato][TEMAS.indexOf(t) % 4]
-  const outros = TEMAS.filter(x => x.slug !== t.slug).slice(0, 4)
+  const foto = t.programa === 'obesidade' ? FOTOS_OB[0] : [FOTOS.mapa, FOTOS.protocolo, FOTOS.retrato, FOTOS.evolucao][TEMAS.indexOf(t) % 4]
+  // Outros temas: primeiro os da mesma área, depois os demais
+  const area = AREAS.find(a => a.temas.includes(t.slug))?.temas ?? []
+  const outros = [...TEMAS.filter(x => area.includes(x.slug)), ...TEMAS.filter(x => !area.includes(x.slug))].filter(x => x.slug !== t.slug).slice(0, 4)
   return (
     <Fragment key={t.slug}>
       <Duo f={foto} inverso>
@@ -1046,24 +1175,24 @@ export function SiteTema() {
           <div className="mt-3 flex flex-col">{outros.map(o => <Link key={o.slug} to={`/temas/${o.slug}`} className="group flex items-end gap-3 py-3"><span className="site-display text-[32px] group-hover:text-cobre transition-colors">{o.titulo}</span><span className="pontos" /><ArrowRight className="w-4 h-4 -translate-y-1.5 transition-transform group-hover:translate-x-1" /></Link>)}</div>
         </div>
       </Duo>
-    <Jornada titulo="Como eu acompanho você" />
+    {t.programa ? <Programas apenas={`/${t.programa}`} titulo="Para acompanhar de perto" /> : <ComoCuido />}
     <Fechamento /></Fragment>
   )
 }
 
 // ---------- Conteúdos ----------
 export function SiteConteudos() {
-  usePagina('Conteúdos', 'Guia, e-book e conteúdos da Dra. Bartira sobre climatério e longevidade feminina.')
+  usePagina('Conteúdos', 'Guia, e-book e textos da Dra. Bartira sobre hormônios, metabolismo, climatério e longevidade.')
   const materiais = useMateriais()
   return (<>
-    <Abertura titulo="Para entender melhor essa fase" texto="Materiais gratuitos escritos pela Dra. Bartira e textos sobre climatério, menopausa e longevidade." />
+    <Abertura titulo="Para ler com calma" texto="Materiais gratuitos escritos pela Dra. Bartira e textos curtos sobre os temas que mais aparecem no consultório." />
     <section className="site-wrap pb-[clamp(80px,8vw,140px)]" aria-label="Materiais">
       {materiais === null ? <p className="text-apoio">Carregando</p> : materiais.length === 0 ? <p className="text-[18px] text-apoio">Novos materiais em breve.</p> : (
         <div className="rv grid sm:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-16">{materiais.map(m => <Livro key={m.id} m={m} />)}</div>
       )}
     </section>
-    <TemasMenu />
-    <Jornada titulo="Como eu acompanho você" />
+    <TemasMenu titulo="Textos por tema" />
+    <ComoCuido />
     <Fechamento />
   </>)
 }
@@ -1095,7 +1224,7 @@ export function SiteContato() {
         ))}
       </div>
     </section>
-    <Jornada titulo="Depois de agendar" />
+    <ComoCuido titulo="Depois de agendar" />
     <Perguntas />
     <Fechamento />
   </>)
