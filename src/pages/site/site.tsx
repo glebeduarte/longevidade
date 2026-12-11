@@ -105,6 +105,84 @@ function JanelaAgendar() {
   )
 }
 
+// ---------- Rodapé ----------
+const ROTULO_RODAPE = 'text-[12px] uppercase tracking-[0.2em] text-areia'
+const LINK_RODAPE = 'text-creme/85 hover:text-creme transition-colors'
+
+function Rodape({ area }: { area: { to: string; r: string } }) {
+  const ano = new Date().getFullYear()
+  const redes: Array<[string, string]> = [
+    ['Instagram', CONTATO.instagram], ['YouTube', CONTATO.youtube], ['Facebook', CONTATO.facebook],
+  ]
+  const avaliacoes: Array<[string, string]> = [
+    ['Avaliações no Google', CONTATO.avaliacoesGoogle], ['Avaliações no Doctoralia', CONTATO.avaliacoesDoctoralia], ['Currículo Lattes', CONTATO.lattes],
+  ]
+  return (
+    <footer className="bg-cafe text-creme mt-20">
+      <div className="site-wrap pt-16 lg:pt-20 pb-24 sm:pb-10 text-[15px]">
+        <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-[1.3fr_0.8fr_1.4fr_0.9fr] lg:gap-10">
+          <div className="flex flex-col gap-5 max-w-[34ch]">
+            <Marca claro />
+            <p className="site-display text-[24px] leading-snug text-creme">Ciência e acolhimento</p>
+            <p className="text-creme/75 leading-relaxed">Endocrinologista em Natal. Saúde metabólica, hormonal e longevidade feminina.</p>
+            <p className={ROTULO_RODAPE}>{CONTATO.crm} · {CONTATO.rqe}</p>
+            <div><Agendar className="!h-11 !px-5 !text-[14px]" /></div>
+          </div>
+
+          <nav aria-label="Rodapé" className="flex flex-col gap-3">
+            <p className={`${ROTULO_RODAPE} mb-2`}>Navegação</p>
+            <Link to="/" className={LINK_RODAPE}>Início</Link>
+            {NAV.map(([to, r]) => <Link key={to} to={to} className={LINK_RODAPE}>{r}</Link>)}
+            <Link to="/pre-consulta" className={LINK_RODAPE}>Pré-consulta</Link>
+            <Link to={area.to} className={LINK_RODAPE}>{area.r}</Link>
+          </nav>
+
+          <div className="flex flex-col gap-3">
+            <p className={`${ROTULO_RODAPE} mb-2`}>Onde atendo</p>
+            <div className="grid gap-7">
+              {LOCAIS.map(l => (
+                <div key={l.nome} className="grid gap-1.5">
+                  <p className="text-creme">{l.nome}</p>
+                  <a href={l.mapa} target="_blank" rel="noreferrer" className="flex gap-2 text-creme/75 hover:text-creme transition-colors leading-relaxed">
+                    <MapPin className="w-4 h-4 mt-1 shrink-0 text-areia" />{l.endereco}
+                  </a>
+                  <a href={linkWhatsapp(l.whatsapp)} target="_blank" rel="noreferrer" className="flex gap-2 text-creme/75 hover:text-creme transition-colors">
+                    <Phone className="w-4 h-4 mt-0.5 shrink-0 text-areia" />{l.telefone}
+                  </a>
+                  <p className="flex gap-2 text-creme/75 leading-relaxed"><Clock className="w-4 h-4 mt-1 shrink-0 text-areia" />{l.horario}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <p className={`${ROTULO_RODAPE} mb-2`}>Acompanhe</p>
+            {redes.map(([r, h]) => <a key={r} href={h} target="_blank" rel="noreferrer" className={LINK_RODAPE}>{r}</a>)}
+            <p className={`${ROTULO_RODAPE} mt-6 mb-2`}>Referências</p>
+            {avaliacoes.map(([r, h]) => <a key={r} href={h} target="_blank" rel="noreferrer" className={LINK_RODAPE}>{r}</a>)}
+            <a href={CONTATO.doctoralia} target="_blank" rel="noreferrer" className={LINK_RODAPE}>Agendar pelo Doctoralia</a>
+          </div>
+        </div>
+
+        <div className="mt-14 pt-6 border-t border-creme/15">
+          <p className="text-[14px] text-creme/65 leading-relaxed max-w-[80ch]">{CONTATO.horarioEquipe} {CONTATO.avisoWhatsapp}</p>
+        </div>
+
+        <div className="mt-6 pt-6 border-t border-creme/15 flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-10 md:pr-20 text-[13px] text-creme/65">
+          <p className="leading-relaxed">
+            © {ano} Dra. Bartira Rebouças · CNPJ {CONTATO.cnpj} · As informações deste site não substituem a consulta médica.{' '}
+            <Link to="/privacidade" className="underline decoration-creme/30 underline-offset-4 hover:text-creme hover:decoration-creme transition-colors">Política de privacidade</Link>
+          </p>
+          <p className="text-[11px] uppercase tracking-[0.2em] whitespace-nowrap">
+            Desenvolvido por{' '}
+            <a href="https://glebeduarte.com.br" target="_blank" rel="noopener" className="text-creme underline decoration-areia/60 underline-offset-4 hover:decoration-creme transition-colors">Glebe Duarte</a>
+          </p>
+        </div>
+      </div>
+    </footer>
+  )
+}
+
 // ---------- Layout ----------
 /** Cabeçalho que sai do caminho ao descer e volta ao subir. */
 
@@ -167,27 +245,7 @@ export function LayoutSite() {
 
       <main className="flex-1"><Outlet /></main>
 
-      <footer className="site-wrap pt-20 pb-6 text-[14px] text-apoio">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <Link to="/" className="flex items-center gap-2 text-texto"><img src="/marca/simbolo.png" alt="" className="h-5 w-auto" />Dra. Bartira Rebouças</Link>
-          <span>Endocrinologista · {CONTATO.crm} · {CONTATO.rqe}</span>
-          <nav className="flex flex-wrap gap-x-5 gap-y-2 md:ml-auto" aria-label="Rodapé">
-            {NAV.map(([to, r]) => <Link key={to} to={to} className="hover:text-texto transition-colors">{r}</Link>)}
-            <a href={CONTATO.instagram} target="_blank" rel="noreferrer" className="hover:text-texto transition-colors">Instagram</a>
-            <a href={CONTATO.youtube} target="_blank" rel="noreferrer" className="hover:text-texto transition-colors">YouTube</a>
-            <a href={CONTATO.facebook} target="_blank" rel="noreferrer" className="hover:text-texto transition-colors">Facebook</a>
-            <Link to="/pre-consulta" className="hover:text-texto transition-colors">Pré-consulta</Link>
-            <Link to="/privacidade" className="hover:text-texto transition-colors">Privacidade</Link>
-          </nav>
-        </div>
-        <p className="mt-4 text-[14px] leading-relaxed text-apoio max-w-[75ch]">
-          © {new Date().getFullYear()} · CNPJ {CONTATO.cnpj} · As informações deste site não substituem a consulta médica.
-        </p>
-        <p className="mt-8 pt-5 border-t border-areia/70 text-[11px] uppercase tracking-[0.2em] text-apoio">
-          Desenvolvido por{' '}
-          <a href="https://glebeduarte.com.br" target="_blank" rel="noopener" className="text-texto underline decoration-areia underline-offset-4 hover:decoration-texto transition-colors">Glebe Duarte</a>
-        </p>
-      </footer>
+      <Rodape area={area} />
 
       <button type="button" onClick={abrirAgendar} aria-label="Agendar pelo WhatsApp"
         className="fixed right-4 bottom-4 z-30 w-14 h-14 rounded-full site-agendar-flutuante grid place-items-center transition-transform hover:scale-105">
