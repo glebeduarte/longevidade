@@ -182,7 +182,6 @@ export function LayoutSite() {
         </div>
         <p className="mt-4 text-[14px] leading-relaxed text-apoio max-w-[75ch]">
           © {new Date().getFullYear()} · CNPJ {CONTATO.cnpj} · As informações deste site não substituem a consulta médica.
-          Vídeo: <a className="underline" href="https://commons.wikimedia.org/wiki/File:Monarch_Butterfly_Emerging_from_Chrysalis.webm">"Monarch Butterfly Emerging from Chrysalis"</a>, Danmation, <a className="underline" href="https://creativecommons.org/licenses/by/3.0">CC BY 3.0</a>, recortado e acelerado.
         </p>
         <p className="mt-8 pt-5 border-t border-areia/70 text-[11px] uppercase tracking-[0.2em] text-apoio">
           Desenvolvido por{' '}
@@ -867,6 +866,12 @@ export function SitePrivacidade() {
     <Abertura titulo="Política de privacidade" texto="Versão inicial, em revisão." />
     <article className="site-wrap pb-24 grid gap-10 max-w-4xl">
       {itens.map(([t, x]) => <div key={t} className="rv"><h2 className="text-[21px] font-medium">{t}</h2><p className="mt-2 text-[18px] leading-relaxed">{x}</p></div>)}
+      <div className="rv">
+        <h2 className="text-[21px] font-medium">Créditos</h2>
+        <p className="mt-2 text-[18px] leading-relaxed">
+          Vídeo da borboleta: <a className="underline" href="https://commons.wikimedia.org/wiki/File:Monarch_Butterfly_Emerging_from_Chrysalis.webm" target="_blank" rel="noopener">"Monarch Butterfly Emerging from Chrysalis"</a>, de Danmation, sob licença <a className="underline" href="https://creativecommons.org/licenses/by/3.0" target="_blank" rel="noopener">CC BY 3.0</a>. Recortado e acelerado.
+        </p>
+      </div>
     </article>
   </>)
 }
