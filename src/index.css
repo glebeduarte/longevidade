@@ -201,14 +201,15 @@
 /* Cor do programa no painel: a ficha marca <html data-programa="..."> enquanto está aberta.
    Mudança sutil no fundo e no tom, faixa fina no topo e selo com o nome do programa. */
 html[data-programa] body::before { content: ''; position: fixed; inset: 0 0 auto 0; height: 4px; z-index: 60; background: rgb(var(--c-programa)); }
-html[data-programa="longevidade"] { --c-programa: 140 118 96; }
+/* Cores da marca: Longevidade em café (#493c32); Obesidade em oliva (#4e5839), com fundo levemente esverdeado a partir do off-white. */
+html[data-programa="longevidade"] { --c-programa: 73 60 50; }
 html[data-programa="obesidade"] {
-  --c-programa: 47 104 92;
-  --c-fundo: 241 246 243; --c-tom: 227 237 232; --c-ativo: 214 230 222;
+  --c-programa: 78 88 57;
+  --c-fundo: 245 245 237; --c-tom: 234 235 222; --c-ativo: 222 225 207;
 }
 .selo-programa { display: inline-flex; align-items: center; gap: .4rem; height: 1.6rem; padding: 0 .65rem; border-radius: 999px; font-size: 12.5px; font-weight: 500;
   color: rgb(var(--c-programa, 140 118 96)); background: rgb(var(--c-programa, 140 118 96) / .1); border: 1px solid rgb(var(--c-programa, 140 118 96) / .35); }
 .selo-programa::before { content: ''; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; }
 .ponto-programa { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; flex-shrink: 0; }
-.ponto-programa[data-p="longevidade"] { background: rgb(140 118 96); }
-.ponto-programa[data-p="obesidade"] { background: rgb(47 104 92); }
+.ponto-programa[data-p="longevidade"] { background: rgb(73 60 50); }
+.ponto-programa[data-p="obesidade"] { background: rgb(78 88 57); }

@@ -109,7 +109,7 @@ export function EvolucaoObesidade({ pid, mat }: { pid: string; mat: Matricula })
   return (
     <Bloco icone={<Icone tema="evolucao" fundo tamanho={36} />} titulo="Evolução no programa" sub="Peso e cintura informados nos check-ins e nas consultas">
       <div className="flex flex-col gap-5">
-        <div className="flex flex-wrap gap-6">{linha('peso', 'Peso', 'kg', 'rgb(47 104 92)')}{linha('cintura', 'Cintura', 'cm', 'rgb(140 118 96)')}</div>
+        <div className="flex flex-wrap gap-6">{linha('peso', 'Peso', 'kg', 'rgb(78 88 57)')}{linha('cintura', 'Cintura', 'cm', 'rgb(162 107 85)')}</div>
         {linhasTab.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full text-corpo">
