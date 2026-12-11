@@ -7,6 +7,7 @@ import { COR, Icone, Rosto, type Tema } from '../../components/icones'
 import { useVista } from '../../lib/vista'
 import { dataLonga, modulos } from '../../lib/programa'
 import { CheckinObesidade } from './checkin-obesidade'
+import { CheckinMensal } from './checkin-mensal'
 import {
   ALERTAS_GERAIS, ALERTAS_GLP1, ALERTAS_THM, EFEITOS_THM, FOME, GERAL, HIDRATACAO, MEDICACAO, MOTIVO_THM, MUDANCAS, PROTEINA,
   QUAIS_THM, SANGRAMENTO, SINTOMAS_GLP1, faltando, textoReacao, vazio, type BlocoGlp1, type BlocoThm, type CheckinV2,
@@ -104,7 +105,8 @@ export const Texto = ({ rotulo, valor, onChange, linhas = 2, dica }: { rotulo: s
 export function CheckinPaciente() {
   const { m } = usePrograma()
   if (m === undefined) return <div className="px-4 pt-8"><p className="rotulo">Carregando</p></div>
-  return modulos(m).checkin_versao === 'obesidade-1' ? <CheckinObesidade /> : <CheckinLongevidade />
+  const v = modulos(m).checkin_versao
+  return v === 'obesidade-mensal-1' ? <CheckinMensal /> : v === 'obesidade-1' ? <CheckinObesidade /> : <CheckinLongevidade />
 }
 
 /** Check-in semanal do Longevidade, referente aos últimos sete dias. */

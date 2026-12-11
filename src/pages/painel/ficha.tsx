@@ -12,7 +12,7 @@ import { AbaExames } from './exames'
 import { AbaEstilo } from './estilo'
 import { AbaMapa } from './mapa'
 import { AbaPrograma } from './programa'
-import { SEL_MATRICULA, STATUS_MATRICULA, modulos, nomePrograma, type Matricula } from '../../lib/programa'
+import { SEL_MATRICULA, STATUS_MATRICULA, modulos, type Matricula } from '../../lib/programa'
 import { AbaRiscos } from './riscos'
 import { convidar } from './painel'
 
@@ -48,6 +48,12 @@ export function FichaPaciente() {
     supabase.from('health_maps').select('status').eq('patient_id', id).eq('status', 'em_andamento').maybeSingle().then(({ data }) => setMapa(data ? 'em_andamento' : null))
   }, [id])
 
+  const slugPrograma = mat?.programs?.program_lines?.slug
+  useEffect(() => {
+    if (!slugPrograma) return
+    document.documentElement.dataset.programa = slugPrograma
+    return () => { delete document.documentElement.dataset.programa }
+  }, [slugPrograma])
   if (!p) return <p className="rotulo">Carregando</p>
   const clinico = can(profile, perms, 'can_view_clinical')
   const md = modulos(mat)
@@ -78,7 +84,8 @@ export function FichaPaciente() {
           <p className="text-corpo text-apoio mt-0.5">
             {[idade != null ? `${idade} anos` : null, local, p.phone].filter(Boolean).join(' · ')}
           </p>
-          {mat && <p className="text-meta text-apoio mt-0.5">{nomePrograma(mat.programs)}{mat.status !== 'ativa' ? ` · ${STATUS_MATRICULA[mat.status]}` : ''}</p>}
+          {mat && <p className="mt-1.5 flex flex-wrap items-center gap-2"><span className="selo-programa">{mat.programs?.program_lines?.name ?? 'Programa'}</span>
+            <span className="text-meta text-apoio">{mat.programs?.name.replace(/^Longevidade /, 'Plano ')}{mat.status !== 'ativa' ? ` · ${STATUS_MATRICULA[mat.status]}` : ''}</span></p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {profile?.role === 'medica' && p.status === 'ativa' && (

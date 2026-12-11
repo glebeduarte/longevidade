@@ -65,8 +65,8 @@ export function Inicio() {
   const nome = (vista ? vista.nome : profile?.full_name)?.split(' ')[0]
   const prog = m ? mesDoPrograma(m) : null
   const md = modulos(m)
-  const [avaliacao, setAvaliacao] = useState<{ status: string; step: number } | null>(null)
-  useEffect(() => { daPaciente(supabase.from('intake_forms').select('status, step')).eq('status', 'em_andamento').limit(1).maybeSingle().then(({ data }) => setAvaliacao(data)) }, [])
+  const [avaliacao, setAvaliacao] = useState<{ status: string; step: number; kind?: string } | null>(null)
+  useEffect(() => { daPaciente(supabase.from('intake_forms').select('status, step, kind')).eq('status', 'em_andamento').limit(1).maybeSingle().then(({ data }) => setAvaliacao(data)) }, [])
 
   return (
     <div className="px-4 pt-6 flex flex-col gap-5">
@@ -102,7 +102,7 @@ export function Inicio() {
       </section>
 
       <div className="cartao divide-y divide-regra overflow-hidden">
-        {avaliacao && <Atalho to="/app/avaliacao" destaque icone={<Icone tema="questionario" fundo tamanho={44} />} titulo={avaliacao.step ? 'Continue sua avaliação inicial' : 'Sua avaliação inicial'} texto="Partes curtas, salvas a cada passo" />}
+        {avaliacao && <Atalho to="/app/avaliacao" destaque icone={<Icone tema="questionario" fundo tamanho={44} />} titulo={avaliacao.kind === 'completa' ? 'Sua avaliação de acompanhamento' : avaliacao.step ? 'Continue sua avaliação inicial' : 'Sua avaliação inicial'} texto={avaliacao.kind === 'completa' ? 'Medidas e questionários para comparar com o início' : 'Partes curtas, salvas a cada passo'} />}
         {md.checkin && aberto && <Atalho to="/app/checkin" destaque icone={<Icone tema="checkin" fundo tamanho={44} />} titulo="Seu check-in da semana está aberto" texto="Conte como foram os últimos sete dias" />}
         {!!pend?.length && <Atalho to="/app/questionarios" destaque icone={<Icone tema="questionario" fundo tamanho={44} />} titulo={`${pend.length} questionário${pend.length > 1 ? 's' : ''} para responder`} texto="Leva poucos minutos e prepara seu encontro" />}
         {md.checkin && !aberto && <Atalho to="/app/checkin" icone={<Icone tema="checkin" fundo tamanho={44} />} titulo="Check-in" texto={proximoCheckin ? `Próximo em ${dataLonga(proximoCheckin.due_date)}` : 'Nenhum pendente agora'} />}

@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Check, ClipboardList, Phone } from 'lucide-react
 import { supabase } from '../../lib/supabase'
 import { Aviso, Botao } from '../../components/ui'
 import { daPaciente, useVista } from '../../lib/vista'
+import { hojeISO } from '../../lib/programa'
 
 type Envio = { id: string; questionnaire_id: string; created_at: string; questionnaires: { name: string; domain: string; instructions: string | null } | null }
 type Pergunta = { id: string; position: number; text: string; kind: 'escolha' | 'sim_nao' | 'numero'; options: Array<{ label: string; value: number }>; alert_if_gt: number | null }
@@ -12,7 +13,7 @@ export function usePendentes() {
   const [lista, setLista] = useState<Envio[] | null>(null)
   useEffect(() => {
     daPaciente(supabase.from('questionnaire_assignments').select('id, questionnaire_id, created_at, questionnaires(name, domain, instructions, sort)'))
-      .eq('status', 'pendente').order('created_at')
+      .eq('status', 'pendente').lte('available_from', hojeISO()).order('created_at')
       .then(({ data }) => setLista((data as unknown as Envio[]) ?? []))
   }, [])
   return lista
@@ -63,12 +64,20 @@ export function Responder() {
   const [fase, setFase] = useState<'respondendo' | 'enviando' | 'fim' | 'apoio' | 'erro'>('respondendo')
 
   useEffect(() => {
-    supabase.from('questionnaire_assignments').select('id, questionnaire_id, created_at, patient_id, questionnaires(name, domain, instructions)').eq('id', id!).maybeSingle()
+    supabase.from('questionnaire_assignments').select('id, questionnaire_id, created_at, patient_id, questionnaires(name, domain, instructions, slug)').eq('id', id!).maybeSingle()
       .then(({ data }) => {
         if (!data) return
         setEnvio(data as unknown as Envio); setPacienteId((data as { patient_id: string }).patient_id)
         supabase.from('questions').select('id, position, text, kind, options, alert_if_gt').eq('questionnaire_id', data.questionnaire_id).order('position')
-          .then(({ data: q }) => setPerguntas((q as Pergunta[]) ?? []))
+          .then(async ({ data: q }) => {
+            let l = (q as Pergunta[]) ?? []
+            // STOP-Bang no programa de Obesidade: IMC, idade, pescoço e sexo vêm do cadastro e das medidas
+            if ((data as unknown as { questionnaires?: { slug?: string } }).questionnaires?.slug === 'stopbang') {
+              const { data: e } = await daPaciente(supabase.from('enrollments').select('programs(program_lines(slug))')).in('status', ['aguardando', 'ativa']).limit(1).maybeSingle()
+              if ((e as unknown as { programs?: { program_lines?: { slug?: string } } } | null)?.programs?.program_lines?.slug === 'obesidade') l = l.filter(x => x.position <= 4)
+            }
+            setPerguntas(l)
+          })
       })
   }, [id])
 

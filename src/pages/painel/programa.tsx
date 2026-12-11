@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, Plus, Trash2, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { linhasObesidade, type CheckinObesidade } from '../../lib/checkin-obesidade'
+import { EvolucaoObesidade, Sugestoes } from './obesidade'
+import { linhasMensal, paraRevisao, type CheckinMensal } from '../../lib/checkin-mensal'
 import { DIAS_SEMANA, PILARES, STATUS_META, semana, type Marcacao, type Meta } from '../../lib/metas'
 import { SECOES, textoResposta, visivel, type Avaliacao } from '../../lib/avaliacao'
 import { useAuth } from '../../auth/AuthProvider'
@@ -75,12 +77,14 @@ export function AbaPrograma({ pid, nome, podeGerir, clinico, aoEncerrar }:
       <div className="grid xl:grid-cols-12 gap-4 items-start">
         <div className="xl:col-span-7 flex flex-col gap-4">
           <Encontros lista={encontros} podeGerir={podeGerir && !encerrada} aoMudar={carregar} />
+          {trilha && <EvolucaoObesidade pid={pid} mat={mat} />}
           {trilha && <Metas pid={pid} mat={mat} podeEditar={!encerrada} />}
           {trilha && <AvaliacaoPainel pid={pid} podeRevisar={podeGerir} />}
           {trilha && clinico && <MapaAnexo pid={pid} mat={mat} />}
           {clinico && <Protocolos pid={pid} podeEditar={!encerrada} />}
         </div>
         <div className="xl:col-span-5 flex flex-col gap-4">
+          {trilha && <Sugestoes pid={pid} podeDecidir={podeGerir} />}
           {trilha && podeGerir && !encerrada && <TrilhaFase mat={mat} aoMudar={carregar} />}
           {trilha && podeGerir && !encerrada && <Combinados mat={mat} aoMudar={carregar} />}
           <LinhaCheckins lista={checkins} />
@@ -560,7 +564,7 @@ function LinhaCheckins({ lista }: { lista: Checkin[] }) {
               <span className="text-corpo tabular-nums w-24">{dataBR(c.due_date)}</span>
               <span className="text-meta text-apoio flex-1 truncate">{c.answers?.duvida || c.answers?.dificuldade || c.answers?.mensagem || (c.status === 'perdido' ? 'Não respondido' : c.status === 'aberto' ? 'Aberto' : 'Sem mensagem')}</span>
             </button>
-            {aberto === c.id && c.answers && <DetalheCheckin c={c} />}
+            {aberto === c.id && c.answers && <DetalheCheckin c={c} anteriores={passados.filter(x => x.due_date < c.due_date && x.answers)} />}
           </li>
         ))}
       </ul>
@@ -568,8 +572,18 @@ function LinhaCheckins({ lista }: { lista: Checkin[] }) {
   )
 }
 
-export function DetalheCheckin({ c }: { c: Checkin }) {
+export function DetalheCheckin({ c, anteriores = [] }: { c: Checkin; anteriores?: Checkin[] }) {
   const a = c.answers!
+  if ((a as { versao?: string }).versao === 'obesidade-mensal-1') {
+    const m = a as unknown as CheckinMensal
+    const rev = paraRevisao(m, anteriores.filter(x => (x.answers as { versao?: string } | null)?.versao === 'obesidade-mensal-1').map(x => x.answers as unknown as CheckinMensal))
+    return (
+      <div className="px-5 pb-4 flex flex-col">
+        {rev.length > 0 && <div className="mb-2 rounded-md bg-[#fbf0e9] px-3 py-2 text-corpo"><p className="font-medium text-[#7c3f29]">Para a próxima revisão</p><ul className="list-disc pl-5">{rev.map(r => <li key={r}>{r}</li>)}</ul></div>}
+        {linhasMensal(m).map(([r, v]) => <Linha key={r} r={r}>{v}</Linha>)}
+      </div>
+    )
+  }
   if ((a as { versao?: string }).versao === 'obesidade-1') return (
     <div className="px-5 pb-4 flex flex-col">
       {linhasObesidade(a as unknown as CheckinObesidade).map(([r, v]) => <Linha key={r} r={r}>{v}</Linha>)}

@@ -7,6 +7,7 @@ import { can, useAuth } from '../../auth/AuthProvider'
 import { Aviso, Botao, Campo, Iniciais, Selecao, Selo, Titulo, Vazio } from '../../components/ui'
 import { dataBR } from '../../lib/faixas'
 import { idadeEm } from '../../lib/clinica'
+import { Sugestoes } from './obesidade'
 import { SEL_MATRICULA, STATUS_MATRICULA, fase, nomePrograma, type Checkin, type Encontro, type Matricula } from '../../lib/programa'
 
 export async function convidar(body: Record<string, unknown>) {
@@ -161,6 +162,8 @@ export function Hoje() {
           </ul>
         </section>
       )}
+
+      <Sugestoes podeDecidir={profile?.role === 'medica' || can(profile, perms, 'can_manage_patients')} />
 
       <section aria-labelledby="t-turma" className="flex flex-col gap-3">
         <div className="flex items-center gap-2.5">
@@ -402,7 +405,7 @@ export function Pacientes() {
                   </Link>
                 </td>
                 <td className="py-2.5 px-4 text-right tabular-nums">{idadeEm(p.birth_date) ?? <span className="text-apoio/60">·</span>}</td>
-                <td className="py-2.5 px-4">{mats[p.id] ? <><span className="block">{mats[p.id].programs?.program_lines?.name}</span><span className="block text-meta text-apoio">{[mats[p.id].programs?.name.replace(/^Longevidade /, ''), faseRotulo(mats[p.id]), mats[p.id].status !== 'ativa' ? STATUS_MATRICULA[mats[p.id].status] : null].filter(Boolean).join(' · ')}</span></> : <span className="text-apoio/60">·</span>}</td>
+                <td className="py-2.5 px-4">{mats[p.id] ? <><span className="flex items-center gap-1.5"><span className="ponto-programa" data-p={mats[p.id].programs?.program_lines?.slug} />{mats[p.id].programs?.program_lines?.name}</span><span className="block text-meta text-apoio">{[mats[p.id].programs?.name.replace(/^Longevidade /, ''), faseRotulo(mats[p.id]), mats[p.id].status !== 'ativa' ? STATUS_MATRICULA[mats[p.id].status] : null].filter(Boolean).join(' · ')}</span></> : <span className="text-apoio/60">·</span>}</td>
                 <td className="py-2.5 px-4">{LOCAL[p.location ?? ''] ?? <span className="text-apoio/60">·</span>}</td>
                 <td className="py-2.5 px-4">{mapaSelo(mapas[p.id])}</td>
                 <td className="py-2.5 px-4">{p.status === 'encerrada' ? <Selo>Encerrado</Selo> : p.user_id ? <Selo tom="ok">Ativo</Selo> : <Selo>Convite enviado</Selo>}</td>

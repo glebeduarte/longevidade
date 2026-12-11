@@ -43,7 +43,11 @@ export function LayoutApp() {
   const [obesidade, setObesidade] = useState(false)
   useEffect(() => {
     daPaciente(supabase.from('enrollments').select(SEL_MATRICULA).eq('status', 'ativa')).order('start_date', { ascending: false }).limit(1).maybeSingle()
-      .then(({ data }) => { const md = modulos(data as Matricula | null); setSemCheckin(!md.checkin); setObesidade(md.checkin_versao === 'obesidade-1') })
+      .then(({ data }) => {
+        const md = modulos(data as Matricula | null); setSemCheckin(!md.checkin)
+        const ob = (data as Matricula | null)?.programs?.program_lines?.slug === 'obesidade'
+        setObesidade(ob)
+      })
   }, [vista?.pid])
   const itens = navApp.filter(i => !(semCheckin && i.to === '/app/checkin'))
   return (

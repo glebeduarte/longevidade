@@ -93,7 +93,7 @@ export function textoResposta(v: unknown) {
 
 export type Avaliacao = {
   id: string; patient_id: string; enrollment_id: string | null; answers: Respostas; step: number
-  filled_by: 'paciente' | 'familiar' | 'equipe'; helper_name: string | null; status: 'em_andamento' | 'enviada'
+  filled_by: 'paciente' | 'familiar' | 'equipe'; helper_name: string | null; status: 'em_andamento' | 'enviada'; kind?: 'inicial' | 'completa'
   updated_at: string; submitted_at: string | null; reviewed_at: string | null
 }
 

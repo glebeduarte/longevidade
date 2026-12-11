@@ -6,6 +6,7 @@ import { Aviso, Botao } from '../../components/ui'
 import { daPaciente, useVista } from '../../lib/vista'
 import { ACOLHIMENTO, SECOES, visivel, type Avaliacao as Form, type CampoCond, type Respostas } from '../../lib/avaliacao'
 import { Escolha, NumCampo, Pergunta, Texto, Varias } from './checkin'
+import { Decimal } from './checkin-mensal'
 import { usePendentes } from './questionarios'
 
 /** Avaliação inicial: blocos com progresso, salvos a cada passo para continuar depois. */
@@ -19,6 +20,8 @@ export function AvaliacaoInicial() {
   const [ajudante, setAjudante] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState(false)
+  const [medidas, setMedidas] = useState(false)
+  const [med, setMed] = useState<{ peso?: string; altura?: string; cintura?: string; pescoco?: string; pescoco_nao?: boolean }>({})
 
   useEffect(() => {
     daPaciente(supabase.from('intake_forms').select('*')).order('created_at', { ascending: false }).limit(1).maybeSingle()
@@ -32,7 +35,21 @@ export function AvaliacaoInicial() {
   if (f === undefined) return <div className="px-4 pt-8"><p className="rotulo">Carregando</p></div>
   if (!f) return <div className="px-4 pt-6"><Aviso>Nenhuma avaliação inicial disponível.</Aviso></div>
 
-  const total = SECOES.length
+  const completa = f.kind === 'completa'
+  const total = completa ? 0 : SECOES.length
+  const temMedidas = !!(f.answers as Record<string, unknown>)?.medidas
+  const dec = (v?: string) => { const x = (v ?? '').trim().replace(',', '.'); return /^\d+(\.\d+)?$/.test(x) ? x : undefined }
+  async function salvarMedidas() {
+    if (vista) { setMedidas(false); return completa ? undefined : setPasso(0) }
+    setSalvando(true); setErro(false)
+    const { error } = await supabase.rpc('registrar_medidas_paciente', { p_form: f!.id, p_medidas: { peso: dec(med.peso), altura: dec(med.altura), cintura: dec(med.cintura), pescoco: med.pescoco_nao ? null : dec(med.pescoco) } })
+    setSalvando(false)
+    if (error) return setErro(true)
+    setF({ ...f!, answers: { ...f!.answers, medidas: {} }, status: completa ? 'enviada' : f!.status })
+    setMedidas(false)
+    if (!completa) setPasso(Math.min(f!.step, SECOES.length - 1))
+    window.scrollTo(0, 0)
+  }
   async function salvar(proximo: number, enviar = false) {
     if (vista) { setPasso(proximo); return }
     setSalvando(true); setErro(false)
@@ -53,11 +70,30 @@ export function AvaliacaoInicial() {
       <div className="px-4 pt-6 flex flex-col gap-5">
         <div className="flex flex-col gap-2 items-start">
           <Check className="w-7 h-7 text-oliva" />
-          <h1 className="titulo-pagina !text-[28px] leading-tight">Avaliação inicial enviada</h1>
+          <h1 className="titulo-pagina !text-[28px] leading-tight">{completa ? 'Medidas enviadas' : 'Avaliação inicial enviada'}</h1>
           <p className="text-[16px] text-apoio leading-relaxed">Obrigado. A equipe vai ler tudo antes da sua consulta.</p>
         </div>
         {bateria > 0 && <Questionarios n={bateria} />}
         <Link to="/app"><Botao variante="linha">Voltar ao início</Botao></Link>
+      </div>
+    )
+  }
+
+  if (medidas) {
+    const ok = dec(med.peso) && dec(med.altura) && dec(med.cintura)
+    return (
+      <div className="px-4 pt-6 flex flex-col gap-5">
+        <button onClick={() => setMedidas(false)} className="self-start text-corpo text-apoio inline-flex items-center gap-1.5 min-h-[44px]"><ArrowLeft className="w-4 h-4" />Voltar</button>
+        <header><p className="rotulo">Medidas</p><h1 className="titulo-pagina !text-[28px] mt-1">{completa ? 'Suas medidas de hoje' : 'Medidas iniciais'}</h1></header>
+        <section className="cartao p-4 flex flex-col gap-4">
+          <Decimal rotulo="Peso" sufixo="kg" valor={med.peso} onChange={v => setMed({ ...med, peso: v })} />
+          <Decimal rotulo="Altura" sufixo="m" valor={med.altura} onChange={v => setMed({ ...med, altura: v })} />
+          <Decimal rotulo="Cintura (fita na altura do umbigo, sem apertar)" sufixo="cm" valor={med.cintura} onChange={v => setMed({ ...med, cintura: v })} />
+          {!med.pescoco_nao && <Decimal rotulo="Pescoço (fita logo abaixo do “pomo de Adão”, sem apertar)" sufixo="cm" valor={med.pescoco} onChange={v => setMed({ ...med, pescoco: v })} />}
+          <label className="flex items-center gap-2 text-[16px] min-h-[44px]"><input type="checkbox" className="w-5 h-5 accent-cafe" checked={!!med.pescoco_nao} onChange={e => setMed({ ...med, pescoco_nao: e.target.checked })} />Não consegui medir o pescoço</label>
+        </section>
+        {erro && <Aviso tipo="erro">Não foi possível salvar. Confira a conexão e tente de novo.</Aviso>}
+        <Botao className="!h-14 !text-[17px]" disabled={!ok || salvando} onClick={salvarMedidas}>{salvando ? 'Salvando' : completa ? 'Enviar medidas' : <>Salvar e continuar<ArrowRight className="w-5 h-5" /></>}</Botao>
       </div>
     )
   }
@@ -67,17 +103,19 @@ export function AvaliacaoInicial() {
     return (
       <div className="px-4 pt-6 flex flex-col gap-5">
         <header>
-          <h1 className="titulo-pagina !text-[30px]">Avaliação inicial</h1>
-          <p className="mt-1.5 text-[16px] text-apoio leading-relaxed">São {total} partes curtas sobre você, sua saúde e sua rotina. As respostas ficam salvas a cada parte: você pode parar e continuar depois.</p>
+          <h1 className="titulo-pagina !text-[30px]">{completa ? 'Avaliação de acompanhamento' : 'Avaliação inicial'}</h1>
+          <p className="mt-1.5 text-[16px] text-apoio leading-relaxed">{completa
+            ? 'Hora de repetir as medidas e os questionários da avaliação. As respostas ajudam a Dra. Bartira a comparar com o início.'
+            : 'Bem-vindo(a) ao Programa Obesidade. Estas perguntas ajudam a Dra. Bartira a conhecer você e a acompanhar sua evolução. Leva cerca de 15 minutos e você pode parar e continuar depois. Não existem respostas certas ou erradas.'}</p>
         </header>
-        <Progresso atual={feito} total={total} />
+        {!completa && <Progresso atual={feito} total={total} />}
         <section className="cartao p-4 flex flex-col gap-4">
           <Pergunta texto="Quem está preenchendo?">
             <Escolha opcoes={[['paciente', 'Eu mesmo(a)'], ['familiar', 'Um familiar ou cuidador está ajudando']]} valor={quem} onChange={setQuem} />
           </Pergunta>
           {quem === 'familiar' && <Texto rotulo="Nome de quem está ajudando" valor={ajudante} onChange={setAjudante} linhas={1} />}
         </section>
-        <Botao className="!h-14 !text-[17px]" disabled={salvando} onClick={() => salvar(Math.min(feito, total - 1))}>{feito ? 'Continuar de onde parei' : 'Começar'}<ArrowRight className="w-5 h-5" /></Botao>
+        <Botao className="!h-14 !text-[17px]" disabled={salvando} onClick={() => temMedidas ? salvar(Math.min(feito, total - 1)) : (setMedidas(true), window.scrollTo(0, 0))}>{feito || temMedidas ? 'Continuar de onde parei' : 'Começar'}<ArrowRight className="w-5 h-5" /></Botao>
         {bateria > 0 && <Questionarios n={bateria} />}
       </div>
     )
