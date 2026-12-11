@@ -199,7 +199,12 @@ export function LayoutSite() {
   const { session, profile } = useAuth()
   const [menu, setMenu] = useState(false)
   const { pathname, hash } = useLocation()
-  useEffect(() => { setMenu(false); if (!hash) window.scrollTo(0, 0) }, [pathname, hash])
+  useEffect(() => {
+    setMenu(false)
+    if (!hash) { window.scrollTo(0, 0); return }
+    const t = setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView(), 80)
+    return () => clearTimeout(t)
+  }, [pathname, hash])
   useEffect(() => { document.body.style.overflow = menu ? 'hidden' : ''; return () => { document.body.style.overflow = '' } }, [menu])
   useRevelar(pathname)
   useVisualizacaoGTM(pathname)
@@ -820,12 +825,19 @@ export function SitePrograma() {
 
 // ---------- Programa Obesidade ----------
 const ICONES_OB: LucideIcon[] = [ClipboardList, Stethoscope, Target, Smartphone, LineChart]
+const ENTREGAS_OB = ['o-avaliacao', 'o-plano', 'o-semana', 'o-checkin', 'o-conteudos', 'o-mapa']
+const FOTOS_OB: Foto[] = [
+  { src: '/site/o-avaliacao.jpg', alt: 'Avaliação inicial no app, em partes curtas', foco: '50% 40%' },
+  FOTOS.retrato,
+  { src: '/site/o-semana.jpg', alt: 'Cartão Minha semana com as metas e os dias marcados', foco: '50% 40%' },
+  { src: '/site/o-checkin.jpg', alt: 'Check-in do mês no app, uma pergunta por tela', foco: '50% 40%' },
+  { src: '/site/o-mapa.jpg', alt: 'Mapa em saúde comparando início e encerramento', foco: '50% 40%' },
+]
 
 /** O programa Obesidade em etapas: lista à esquerda e, à direita, a etapa em destaque sobre o oliva da marca. */
 function JornadaObesidade({ titulo = 'O programa Obesidade', cta = true }: { titulo?: string; cta?: boolean }) {
   const [ativa, setAtiva] = useState(0)
   const O = OBESIDADE
-  const Atual = ICONES_OB[ativa]
   return (
     <section id="obesidade" className={`scroll-mt-20 py-[clamp(90px,11vw,180px)] relative overflow-hidden ${cta ? 'bg-tom/60' : ''}`} aria-labelledby="t-jornada-ob">
       <div className="site-wrap grid lg:grid-cols-12 gap-x-6 gap-y-12">
@@ -849,20 +861,31 @@ function JornadaObesidade({ titulo = 'O programa Obesidade', cta = true }: { tit
           {cta && <div className="rv mt-10 flex flex-wrap items-center gap-6"><Link to="/programa-obesidade" className="site-btn">Conhecer o programa<ArrowRight className="w-4 h-4" /></Link><span className="text-[15px] text-apoio">Trilhas de 10, 12 ou 24 meses</span></div>}
         </div>
         <div className="lg:col-start-8 lg:col-span-5">
-          <div className="lg:sticky lg:top-28 relative aspect-[4/5] bg-oliva text-creme overflow-hidden flex flex-col justify-between p-[clamp(28px,3vw,48px)]">
-            <div aria-hidden="true" className="textura textura-clara absolute inset-0" />
-            <div className="relative flex items-center justify-between">
-              <span className="w-14 h-14 rounded-full bg-creme/15 grid place-items-center"><Atual className="w-6 h-6" strokeWidth={1.5} /></span>
-              <span className="text-[15px] text-areia tabular-nums">{ativa + 1} de {O.etapas.length}</span>
-            </div>
-            <div key={ativa} className="relative entra">
-              <p className="site-display text-[clamp(34px,3vw,48px)] leading-tight">{O.etapas[ativa][0]}</p>
-              <p className="mt-4 text-[18px] leading-relaxed text-creme/90 max-w-[32ch]">{O.etapas[ativa][1]}</p>
-            </div>
-            <img src="/marca/simbolo-claro.png" alt="" aria-hidden="true" className="relative w-16 opacity-60" />
+          <div className="lg:sticky lg:top-28 relative aspect-[4/5] bg-areia overflow-hidden">
+            {FOTOS_OB.map((f, i) => (
+              <img key={f.src} src={f.src} alt={i === ativa ? f.alt : ''} aria-hidden={i !== ativa} loading="lazy"
+                className={`absolute inset-0 w-full h-full object-cover transition-[opacity,transform] duration-700 ${i === ativa ? 'opacity-100 scale-100' : 'opacity-0 scale-[1.04]'}`} style={{ objectPosition: f.foco }} />
+            ))}
           </div>
+          <p className="mt-3 text-[14px] text-apoio">Telas e documentos de exemplo, com dados fictícios.</p>
         </div>
       </div>
+      {cta && (
+        <div className="site-wrap mt-[clamp(70px,8vw,120px)]">
+          <div className="rv flex flex-wrap items-end justify-between gap-4">
+            <h3 className="site-display text-[clamp(30px,2.6vw,40px)]">O que você recebe no programa</h3>
+            <Link to="/programa-obesidade#entregas" className="site-link text-[16px]">Ver cada entrega</Link>
+          </div>
+          <ul className="rv mt-8 grid grid-cols-2 lg:grid-cols-6 gap-4">
+            {OBESIDADE.entregas.map(([t], i) => (
+              <li key={t}><Link to="/programa-obesidade#entregas" className="entrega group block">
+                <div className="prova aspect-[4/3]"><img src={`/site/${ENTREGAS_OB[i]}.jpg`} alt={`Exemplo: ${t}`} loading="lazy" /></div>
+                <p className="mt-3 text-[15px] font-medium leading-snug">{t}</p>
+              </Link></li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   )
 }
@@ -922,20 +945,22 @@ export function SiteObesidade() {
       <ul className="rv mt-12 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">{O.medidas.map(([t, x]) => <li key={t} className="bg-tom p-6"><p className="site-display text-[26px]">{t}</p><p className="mt-2 text-[16px] text-apoio">{x}</p></li>)}</ul>
     </section>
 
-    <section className="site-wrap pt-2 pb-[clamp(90px,11vw,180px)]" aria-labelledby="t-entregas-ob">
+    <section id="entregas" className="site-wrap pt-2 pb-[clamp(90px,11vw,180px)] scroll-mt-20" aria-labelledby="t-entregas-ob">
       <div className="rv grid lg:grid-cols-12 gap-x-6 gap-y-4 items-end">
         <h2 id="t-entregas-ob" className="site-h2 lg:col-span-6">O que você recebe</h2>
         <p className="text-[17px] lg:col-start-8 lg:col-span-5">Documentos por escrito e o app para acompanhar entre as consultas. Tudo fica com você.</p>
       </div>
-      <ul className="mt-14 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-12">
+      <ul className="mt-14 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-14">
         {O.entregas.map(([t, x], i) => (
-          <li key={t} className="rv border-t border-regra pt-6">
-            <span className="site-display text-[20px] text-oliva tabular-nums">{String(i + 1).padStart(2, '0')}</span>
-            <h3 className="mt-3 site-display text-[clamp(26px,2vw,30px)] leading-tight">{t}</h3>
+          <li key={t} className="rv entrega group">
+            <div className="prova aspect-[4/3]"><img src={`/site/${ENTREGAS_OB[i]}.jpg`} alt={`Exemplo: ${t}`} loading="lazy" /></div>
+            <div className="mt-5 flex items-baseline gap-3"><span className="site-display text-[20px] text-apoio tabular-nums">{String(i + 1).padStart(2, '0')}</span>
+              <h3 className="site-display text-[clamp(26px,2vw,30px)] leading-tight">{t}</h3></div>
             <p className="mt-2 text-[17px] leading-relaxed max-w-[38ch]">{x}</p>
           </li>
         ))}
       </ul>
+      <p className="rv mt-10 text-[14px] text-apoio">Exemplos ilustrativos, com dados fictícios. Os seus são feitos para você.</p>
     </section>
 
     <section className="site-wrap pb-[clamp(90px,11vw,180px)]" aria-labelledby="t-diferenca-ob">
