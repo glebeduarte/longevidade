@@ -17,7 +17,7 @@ import Placeholder from './pages/Placeholder'
 import { SiteGestao } from './pages/painel/site'
 import { LandingMaterial } from './pages/site/material'
 import { PreConsulta } from './pages/site/preconsulta'
-import { LayoutSite, SiteContato, SiteConteudos, SiteInicio, SitePrivacidade, SitePrograma, SiteSobre, SiteTema, SiteTemas } from './pages/site/site'
+import { LayoutSite, SiteContato, SiteConteudos, SiteInicio, SitePrivacidade, SitePrograma, SiteObesidade, SiteSobre, SiteTema, SiteTemas } from './pages/site/site'
 
 export default function App() {
   return (
@@ -28,6 +28,7 @@ export default function App() {
             <Route path="/" element={<SiteInicio />} />
             <Route path="/sobre" element={<SiteSobre />} />
             <Route path="/programa" element={<SitePrograma />} />
+            <Route path="/programa-obesidade" element={<SiteObesidade />} />
             <Route path="/temas" element={<SiteTemas />} />
             <Route path="/temas/:slug" element={<SiteTema />} />
             <Route path="/conteudos" element={<SiteConteudos />} />

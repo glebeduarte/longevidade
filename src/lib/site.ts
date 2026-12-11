@@ -33,7 +33,7 @@ export const LOCAIS = [
 ]
 
 export const NAV: Array<[string, string]> = [
-  ['/sobre', 'Sobre'], ['/programa', 'Programa Longevidade'], ['/temas', 'Temas'], ['/conteudos', 'Conteúdos'], ['/contato', 'Contato'],
+  ['/sobre', 'Sobre'], ['/programa', 'Longevidade'], ['/programa-obesidade', 'Obesidade'], ['/temas', 'Temas'], ['/conteudos', 'Conteúdos'], ['/contato', 'Contato'],
 ]
 
 export const INICIO = {
@@ -296,5 +296,62 @@ export const PROGRAMA = {
     ['Posso trocar de formato depois?', 'Sim. É possível começar no Essencial e ampliar, conversando com a equipe.'],
     ['Como falo com a equipe entre os encontros?', 'Pelo check-in do app, toda semana. É por ele que a equipe acompanha você e responde.'],
     ['Onde acontecem os encontros?', 'Na Clínica Equilibre e no Instituto Espinel, em Natal. Alguns encontros podem ser por teleconsulta.'],
+  ] as Array<[string, string]>,
+}
+
+// Programa Obesidade. Base: plano de cuidado da Dra. Bartira (v1.0, 17/11/2026) e roteiro de questionários (11/12/2026).
+// CONFIRMAR com a Dra. Bartira antes de divulgar: textos, critérios das trilhas e lista de para quem é.
+export const OBESIDADE = {
+  titulo: 'Programa Obesidade',
+  sub: 'Acompanhamento da obesidade como doença crônica, com trilha definida na avaliação e uma fase de manutenção planejada.',
+  tese: 'Perder peso é uma etapa. Manter o resultado, cuidar das complicações e ganhar saúde pedem acompanhamento por meses. No programa, a avaliação define a trilha, cada consulta parte da anterior e o check-in mensal mostra o que mudou entre elas.',
+  etapas: [
+    ['Avaliação no app', 'Medidas, histórico e questionários sobre alimentação, humor, sono e atividade física, respondidos aos poucos.'],
+    ['Consulta de entrada', 'A Dra. Bartira revisa tudo com você, explica o que encontrou e define a trilha do acompanhamento.'],
+    ['Plano e metas', 'Plano de cuidado por escrito e até três metas combinadas com você, revistas ao longo do caminho.'],
+    ['Check-in a cada 4 semanas', 'Cerca de 3 minutos no app. A equipe lê as respostas e avisa a doutora quando algo pede atenção.'],
+    ['Manutenção e reavaliação', 'Depois da fase ativa, consultas mais espaçadas. No fim, a avaliação é refeita e comparada com o início.'],
+  ] as Array<[string, string]>,
+  trilhas: [
+    ['A', 'Sobrepeso', '10 meses', '4 meses de fase ativa e 6 de manutenção', 'Sobrepeso sem complicações, ou com um fator de risco leve.'],
+    ['B', 'Obesidade moderada', '12 meses', '6 meses de fase ativa e 6 de manutenção', 'Obesidade grau I, ou sobrepeso com alguma complicação.'],
+    ['C', 'Obesidade grave ou complexa', '24 meses', '12 meses de fase ativa e 12 de manutenção', 'Obesidade grau II ou III, várias complicações, reganho de peso ou limitação física.'],
+  ] as Array<[string, string, string, string, string]>,
+  trilhaNota: 'A trilha é uma decisão clínica. O IMC é um dos critérios; complicações, histórico de reganho, comportamento alimentar e limitações também contam. A trilha pode mudar durante o acompanhamento, sempre com a justificativa registrada.',
+  fases: [
+    ['Fase ativa', 'Consultas mais próximas para ajustar o tratamento, acompanhar os efeitos e rever as metas.'],
+    ['Manutenção', 'Consultas a cada três meses para sustentar o resultado e seguir cuidando das complicações.'],
+    ['Reavaliação', 'Medidas e questionários refeitos perto do fim, comparados com a entrada.'],
+  ] as Array<[string, string]>,
+  medidas: [
+    ['Peso e cintura', 'Na consulta e no check-in mensal'],
+    ['Questionários validados', 'Humor, ansiedade, risco de apneia e atividade física'],
+    ['Riscos calculados', 'Coração, fígado e rins, a partir dos seus exames'],
+    ['Testes físicos', 'Força, equilíbrio e resistência, quando indicados'],
+  ] as Array<[string, string]>,
+  entregas: [
+    ['Avaliação inicial no app', 'Em partes curtas, antes da consulta. Dá para parar e continuar depois.'],
+    ['Plano de cuidado por escrito', 'Tratamento, orientações e o motivo de cada escolha.'],
+    ['Minha semana', 'Até três metas suas, com os dias marcados no app, sem nota e sem cobrança.'],
+    ['Check-in mensal', 'Fome, remédio, sintomas, alimentação, sono e humor, em uma pergunta por tela.'],
+    ['Conteúdos por fase', 'Textos e vídeos curtos liberados conforme o momento do acompanhamento.'],
+    ['Mapa em saúde', 'Entregue no início e no encerramento, para comparar o caminho.'],
+  ] as Array<[string, string]>,
+  avulsa: ['O peso olhado sozinho, sem o resto da saúde', 'Remédio sem acompanhamento dos efeitos', 'Nenhum plano para depois da perda de peso', 'Retorno só quando algo dá errado'],
+  programa: ['Trilha escolhida pela gravidade e pelas complicações', 'Fase ativa e manutenção planejadas desde o início', 'Check-in mensal lido pela equipe', 'Medidas, questionários e exames comparados do início ao fim'],
+  paraQuem: ['Adultos com obesidade', 'Adultos com sobrepeso e alguma complicação, como pressão alta, pré-diabetes, gordura no fígado ou apneia do sono', 'Quem já perdeu peso e voltou a ganhar', 'Quem quer tratar o peso junto com a saúde metabólica'],
+  naoE: ['Para quem quer só uma receita, sem acompanhamento', 'Para quem procura dieta da moda ou perda de peso rápida', 'Para menores de 18 anos'],
+  suporte: [
+    ['Está no seu plano de cuidado', 'Você consulta no app, a qualquer hora', 'na hora'],
+    ['Dúvida sobre o tratamento', 'Check-in mensal ou contato com a equipe', 'até 3 dias úteis'],
+    ['Efeito do remédio que atrapalha comer ou beber', 'Check-in com sinalização para a médica', 'no mesmo dia'],
+    ['Urgência', 'Botão "Preciso de ajuda" no app, SAMU 192 ou pronto-socorro', 'imediato'],
+  ] as Array<[string, string, string]>,
+  perguntas: [
+    ['O programa usa remédio para obesidade?', 'Quando há indicação. A decisão é da médica, na consulta, conforme o seu quadro. O programa acompanha o uso, os efeitos e a adesão.'],
+    ['Vou precisar me pesar toda semana?', 'Não. O peso entra no check-in mensal. No app, você pode escolher não ver o gráfico do seu peso; a equipe continua acompanhando.'],
+    ['Homens podem participar?', 'Sim. O programa atende adultos, homens e mulheres.'],
+    ['Os exames estão incluídos?', 'Os exames de laboratório e de imagem são feitos fora, pelo plano de saúde ou particular. A solicitação, a leitura e a comparação fazem parte do programa.'],
+    ['Onde acontecem as consultas?', 'Na Clínica Equilibre e no Instituto Espinel, em Natal. Algumas consultas podem ser por teleconsulta.'],
   ] as Array<[string, string]>,
 }

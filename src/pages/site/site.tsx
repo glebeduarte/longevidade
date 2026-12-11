@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
-import { ArrowRight, Check, ChevronDown, ClipboardList, FileText, LineChart, Smartphone, Stethoscope, type LucideIcon, Clock, MapPin, Menu, MessageCircle, Phone, X } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, ClipboardList, FileText, LineChart, Smartphone, Stethoscope, Target, type LucideIcon, Clock, MapPin, Menu, MessageCircle, Phone, X } from 'lucide-react'
 import { useAuth } from '../../auth/AuthProvider'
 import {
-  CONTATO, DEPOIMENTOS, DUVIDAS_INICIAIS, FASES, INICIO, LOCAIS, NAV, PERGUNTAS, PROGRAMA, SOBRE, TEMAS, linkWhatsapp,
+  CONTATO, DEPOIMENTOS, DUVIDAS_INICIAIS, FASES, INICIO, LOCAIS, NAV, OBESIDADE, PERGUNTAS, PROGRAMA, SOBRE, TEMAS, linkWhatsapp,
 } from '../../lib/site'
 import { Livro, useMateriais } from './material'
 
@@ -208,16 +208,16 @@ export function LayoutSite() {
   return (
     <div className="site min-h-svh bg-fundo text-texto flex flex-col">
       <header className={`topo sticky top-0 z-30 bg-fundo `}>
-        <div className="site-wrap h-[80px] flex items-center gap-8">
+        <div className="site-wrap h-[80px] flex items-center gap-6">
           <Marca />
           <nav className="hidden lg:flex items-center gap-1 ml-auto" aria-label="Principal">
             {NAV.map(([to, r]) => (
-              <NavLink key={to} to={to} className={({ isActive }) => `px-4 h-10 inline-flex items-center rounded-full text-[15px] transition-colors ${isActive ? 'bg-tom text-texto' : 'text-apoio hover:text-texto hover:bg-tom/60'}`}>{r}</NavLink>
+              <NavLink key={to} to={to} className={({ isActive }) => `px-2.5 xl:px-3.5 h-10 inline-flex items-center rounded-full text-[14px] xl:text-[15px] whitespace-nowrap transition-colors ${isActive ? 'bg-tom text-texto' : 'text-apoio hover:text-texto hover:bg-tom/60'}`}>{r}</NavLink>
             ))}
           </nav>
-          <div className="hidden lg:flex items-center gap-5">
-            <Link to={area.to} className="text-[15px] text-apoio hover:text-texto transition-colors">{area.r}</Link>
-            <Agendar className="!h-11 !px-5 !text-[14px]" />
+          <div className="hidden lg:flex items-center gap-4 shrink-0">
+            <Link to={area.to} className="hidden xl:inline text-[15px] text-apoio hover:text-texto transition-colors whitespace-nowrap">{area.r}</Link>
+            <Agendar rotulo="Agendar" className="!h-11 !px-5 !text-[14px] whitespace-nowrap" />
           </div>
           <button className="lg:hidden ml-auto shrink-0 h-11 px-3.5 inline-flex items-center gap-2 rounded-full bg-tom text-[15px]" onClick={() => setMenu(true)} aria-expanded={menu} aria-label="Abrir menu">
             <Menu className="w-5 h-5" />Menu
@@ -334,6 +334,9 @@ export function SiteInicio() {
 
     {/* 5. O programa em etapas */}
     <Jornada />
+
+    {/* 6. O programa Obesidade */}
+    <JornadaObesidade />
 
     <Depoimentos />
     <MateriaisHome />
@@ -494,7 +497,7 @@ function TemasLista() {
 const TemasMenu = TemasLista
 
 /** Dúvidas: perguntas abertas uma a uma, ao lado de duas provas. */
-function Fichas({ itens, titulo, id }: { itens: Array<[string, string]>; titulo: string; id: string }) {
+function Fichas({ itens, titulo, id, link = { to: '/programa', r: 'Ver o programa' }, foto = FOTOS.inicio }: { itens: Array<[string, string]>; titulo: string; id: string; link?: { to: string; r: string }; foto?: Foto }) {
   return (
     <section className="bg-tom" aria-labelledby={id}>
       <div className="site-wrap grid lg:grid-cols-12 gap-x-6 gap-y-14 py-[clamp(80px,10vw,160px)]">
@@ -514,10 +517,10 @@ function Fichas({ itens, titulo, id }: { itens: Array<[string, string]>; titulo:
               </details>
             ))}
           </div>
-          <div className="mt-10 flex flex-wrap items-center gap-6"><Agendar /><Link to="/programa" className="site-link text-[16px]">Ver o programa</Link></div>
+          <div className="mt-10 flex flex-wrap items-center gap-6"><Agendar /><Link to={link.to} className="site-link text-[16px]">{link.r}</Link></div>
         </div>
         <div className="rv lg:col-start-7 lg:col-span-6 relative lg:-mt-[clamp(80px,10vw,160px)]">
-          <Prova f={FOTOS.inicio} className="aspect-[3/4]" />
+          <Prova f={foto} className="aspect-[3/4]" />
         </div>
       </div>
     </section>
@@ -812,6 +815,169 @@ export function SitePrograma() {
         </div>
       </div>
     </section>
+  </>)
+}
+
+// ---------- Programa Obesidade ----------
+const ICONES_OB: LucideIcon[] = [ClipboardList, Stethoscope, Target, Smartphone, LineChart]
+
+/** O programa Obesidade em etapas: lista à esquerda e, à direita, a etapa em destaque sobre o oliva da marca. */
+function JornadaObesidade({ titulo = 'O programa Obesidade', cta = true }: { titulo?: string; cta?: boolean }) {
+  const [ativa, setAtiva] = useState(0)
+  const O = OBESIDADE
+  const Atual = ICONES_OB[ativa]
+  return (
+    <section id="obesidade" className={`scroll-mt-20 py-[clamp(90px,11vw,180px)] relative overflow-hidden ${cta ? 'bg-tom/60' : ''}`} aria-labelledby="t-jornada-ob">
+      <div className="site-wrap grid lg:grid-cols-12 gap-x-6 gap-y-12">
+        <div className="lg:col-span-6">
+          <h2 id="t-jornada-ob" className="rv site-h2">{titulo}</h2>
+          <p className="rv mt-4 text-[17px] max-w-[46ch]">De 10 a 24 meses, conforme a trilha. Uma fase ativa e uma fase de manutenção, porque manter o resultado também faz parte do tratamento.</p>
+          <ol className="rv mt-10 flex flex-col gap-2">
+            {O.etapas.map(([t, x], i) => {
+              const Icone = ICONES_OB[i]
+              return (
+                <li key={t}>
+                  <button onMouseEnter={() => setAtiva(i)} onFocus={() => setAtiva(i)} onClick={() => setAtiva(i)} aria-pressed={ativa === i}
+                    className={`etapa w-full text-left flex gap-5 items-start px-5 py-4 transition-colors ${ativa === i ? 'bg-oliva text-creme' : 'bg-folha hover:bg-ativo'}`}>
+                    <span className={`w-11 h-11 rounded-full grid place-items-center shrink-0 ${ativa === i ? 'bg-creme/15' : 'bg-tom'}`}><Icone className="w-5 h-5" strokeWidth={1.6} /></span>
+                    <span><span className="block text-[18px] font-medium">{t}</span><span className={`block mt-0.5 text-[16px] ${ativa === i ? 'text-creme/90' : ''}`}>{x}</span></span>
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+          {cta && <div className="rv mt-10 flex flex-wrap items-center gap-6"><Link to="/programa-obesidade" className="site-btn">Conhecer o programa<ArrowRight className="w-4 h-4" /></Link><span className="text-[15px] text-apoio">Trilhas de 10, 12 ou 24 meses</span></div>}
+        </div>
+        <div className="lg:col-start-8 lg:col-span-5">
+          <div className="lg:sticky lg:top-28 relative aspect-[4/5] bg-oliva text-creme overflow-hidden flex flex-col justify-between p-[clamp(28px,3vw,48px)]">
+            <div aria-hidden="true" className="textura textura-clara absolute inset-0" />
+            <div className="relative flex items-center justify-between">
+              <span className="w-14 h-14 rounded-full bg-creme/15 grid place-items-center"><Atual className="w-6 h-6" strokeWidth={1.5} /></span>
+              <span className="text-[15px] text-areia tabular-nums">{ativa + 1} de {O.etapas.length}</span>
+            </div>
+            <div key={ativa} className="relative entra">
+              <p className="site-display text-[clamp(34px,3vw,48px)] leading-tight">{O.etapas[ativa][0]}</p>
+              <p className="mt-4 text-[18px] leading-relaxed text-creme/90 max-w-[32ch]">{O.etapas[ativa][1]}</p>
+            </div>
+            <img src="/marca/simbolo-claro.png" alt="" aria-hidden="true" className="relative w-16 opacity-60" />
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+export function SiteObesidade() {
+  usePagina('Programa Obesidade', 'Acompanhamento da obesidade com a Dra. Bartira Rebouças, em Natal: avaliação, trilha de 10 a 24 meses, fase ativa, manutenção e check-in mensal pelo app.')
+  const O = OBESIDADE
+  return (<>
+    <Cabeca titulo={O.titulo} texto={O.tese} f={FOTOS.rosto}>
+      <p className="mt-5 text-[clamp(19px,1.5vw,23px)] leading-snug max-w-[32ch] font-medium">{O.sub}</p>
+      <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-4"><Agendar rotulo="Quero falar com a equipe" /><a href="#trilhas" className="site-link text-[17px]">Ver as trilhas</a></div>
+    </Cabeca>
+
+    <JornadaObesidade titulo="Como o programa acontece" cta={false} />
+
+    <section id="trilhas" className="bg-tom/70 py-[clamp(90px,11vw,180px)] scroll-mt-20" aria-labelledby="t-trilhas">
+      <div className="site-wrap">
+        <div className="rv max-w-3xl"><h2 id="t-trilhas" className="site-h2">Três trilhas, definidas na avaliação</h2>
+          <p className="mt-4 text-[18px] max-w-[56ch]">{O.trilhaNota}</p></div>
+        <ul className="rv mt-12 grid md:grid-cols-3 gap-5">
+          {O.trilhas.map(([l, t, d, f, x], i) => (
+            <li key={l} className={`p-7 flex flex-col ${i === 1 ? 'bg-oliva text-creme' : 'bg-folha'}`}>
+              <p className={`text-[15px] ${i === 1 ? 'text-areia' : 'text-apoio'}`}>Trilha {l}</p>
+              <h3 className="mt-1 site-display text-[32px] leading-tight">{t}</h3>
+              <p className="mt-6 site-display text-[44px] leading-none">{d}</p>
+              <p className={`mt-2 text-[16px] ${i === 1 ? 'text-creme/90' : 'text-apoio'}`}>{f}</p>
+              <p className="mt-6 text-[17px] leading-relaxed">{x}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="rv mt-6 text-[14px] text-apoio">Exames de laboratório e de imagem são feitos fora e não estão incluídos. Valores e condições são informados pela equipe.</p>
+      </div>
+    </section>
+
+    <section className="bg-cafe text-creme py-[clamp(90px,11vw,180px)] relative overflow-hidden" aria-labelledby="t-fases">
+      <div aria-hidden="true" className="textura textura-clara absolute inset-0" />
+      <div className="site-wrap relative">
+        <div className="rv max-w-3xl"><h2 id="t-fases" className="site-h2">Perder e manter fazem parte do mesmo tratamento</h2>
+          <p className="mt-4 text-[18px] text-areia max-w-[50ch]">Toda trilha tem uma fase ativa e uma fase de manutenção. A passagem de uma para outra é decidida na consulta, conforme a sua evolução.</p></div>
+        <ol className="rv mt-16 grid sm:grid-cols-3 gap-10 sm:gap-6">
+          {O.fases.map(([t, x], i) => (
+            <li key={t} className="flex flex-col border-t border-areia/30 pt-6">
+              <p className="site-display text-[44px] leading-none text-areia">{i + 1}</p>
+              <p className="mt-4 text-[20px] font-medium">{t}</p>
+              <p className="mt-2 text-[16px] text-areia leading-relaxed">{x}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+
+    <section className="site-wrap py-[clamp(90px,11vw,180px)]" aria-labelledby="t-medidas-ob">
+      <div className="rv grid lg:grid-cols-12 gap-x-6 gap-y-4 items-end">
+        <h2 id="t-medidas-ob" className="site-h2 lg:col-span-6">Muito além da balança</h2>
+        <p className="text-[17px] lg:col-start-8 lg:col-span-5">O peso é uma das medidas. O programa acompanha também a cintura, o humor, o sono, a força e os riscos para o coração, o fígado e os rins.</p>
+      </div>
+      <ul className="rv mt-12 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">{O.medidas.map(([t, x]) => <li key={t} className="bg-tom p-6"><p className="site-display text-[26px]">{t}</p><p className="mt-2 text-[16px] text-apoio">{x}</p></li>)}</ul>
+    </section>
+
+    <section className="site-wrap pt-2 pb-[clamp(90px,11vw,180px)]" aria-labelledby="t-entregas-ob">
+      <div className="rv grid lg:grid-cols-12 gap-x-6 gap-y-4 items-end">
+        <h2 id="t-entregas-ob" className="site-h2 lg:col-span-6">O que você recebe</h2>
+        <p className="text-[17px] lg:col-start-8 lg:col-span-5">Documentos por escrito e o app para acompanhar entre as consultas. Tudo fica com você.</p>
+      </div>
+      <ul className="mt-14 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-12">
+        {O.entregas.map(([t, x], i) => (
+          <li key={t} className="rv border-t border-regra pt-6">
+            <span className="site-display text-[20px] text-oliva tabular-nums">{String(i + 1).padStart(2, '0')}</span>
+            <h3 className="mt-3 site-display text-[clamp(26px,2vw,30px)] leading-tight">{t}</h3>
+            <p className="mt-2 text-[17px] leading-relaxed max-w-[38ch]">{x}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section className="site-wrap pb-[clamp(90px,11vw,180px)]" aria-labelledby="t-diferenca-ob">
+      <div className="rv max-w-3xl"><h2 id="t-diferenca-ob" className="site-h2">Consulta avulsa ou programa</h2></div>
+      <div className="rv mt-12 grid md:grid-cols-[1fr_auto_1.15fr] gap-6 items-stretch">
+        <div className="bg-tom p-7">
+          <h3 className="site-display text-[32px]">Consulta avulsa</h3>
+          <ul className="mt-5 flex flex-col gap-3 text-[18px]">{O.avulsa.map(x => <li key={x} className="flex gap-3"><X className="w-5 h-5 text-apoio shrink-0 mt-1" />{x}</li>)}</ul>
+        </div>
+        <div className="hidden md:grid place-items-center"><ArrowRight className="w-8 h-8 text-cobre seta-pulsa" /></div>
+        <div className="bg-oliva text-creme p-7">
+          <h3 className="site-display text-[32px]">Programa Obesidade</h3>
+          <ul className="mt-5 flex flex-col gap-3 text-[18px]">{O.programa.map(x => <li key={x} className="flex gap-3"><Check className="w-5 h-5 text-areia shrink-0 mt-1" />{x}</li>)}</ul>
+        </div>
+      </div>
+    </section>
+
+    <section className="grid lg:grid-cols-2" aria-label="Para quem é o programa">
+      <div className="bg-areia/60 px-[clamp(24px,5vw,80px)] py-[clamp(70px,8vw,130px)]"><div className="rv">
+        <h2 className="site-h2">Para quem é</h2>
+        <ul className="mt-8 flex flex-col gap-4 text-[18px]">{O.paraQuem.map(x => <li key={x} className="flex gap-3"><Check className="w-5 h-5 text-oliva shrink-0 mt-1" />{x}</li>)}</ul>
+      </div></div>
+      <div className="bg-folha px-[clamp(24px,5vw,80px)] py-[clamp(70px,8vw,130px)]"><div className="rv">
+        <h2 className="site-h2">Para quem não é</h2>
+        <ul className="mt-8 flex flex-col gap-4 text-[18px]">{O.naoE.map(x => <li key={x} className="flex gap-3"><X className="w-5 h-5 text-terracota shrink-0 mt-1" />{x}</li>)}</ul>
+      </div></div>
+    </section>
+
+    <section className="site-wrap py-[clamp(90px,11vw,180px)] grid lg:grid-cols-[5fr_7fr] gap-12" aria-labelledby="t-suporte-ob">
+      <div className="rv"><h2 id="t-suporte-ob" className="site-h2">Entre as consultas, você tem um caminho</h2>
+        <p className="mt-4 text-[18px] max-w-[34ch]">Cada situação tem um canal e um prazo, e o app tem um botão de ajuda em todas as telas.</p></div>
+      <div className="rv flex flex-col gap-3">
+        {O.suporte.map(([s, onde, prazo], i) => (
+          <div key={s} className={`px-6 py-5 grid sm:grid-cols-[1.1fr_1.3fr_auto] gap-x-6 gap-y-1 items-baseline ${i === O.suporte.length - 1 ? 'bg-areia/60' : 'bg-folha'}`}>
+            <p className="text-[18px] font-medium">{s}</p><p className="text-[16px]">{onde}</p><p className="text-[16px] font-medium text-oliva whitespace-nowrap">{prazo}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <Fichas itens={O.perguntas} titulo="Dúvidas sobre o programa" id="t-faq-ob" link={{ to: '/programa', r: 'Conhecer também o Longevidade' }} foto={FOTOS.retrato} />
+    <Fechamento />
   </>)
 }
 
