@@ -22,6 +22,8 @@ export function Protegido({ papeis }: { papeis: Array<'medica' | 'equipe' | 'pac
   const { session, profile, loading, needsConsent } = useAuth()
   if (loading) return <Carregando />
   if (!session || !profile || !profile.active) return <Navigate to="/entrar" replace />
+  // Entrou com a senha padrão: troca antes de usar o sistema
+  if (session.user.user_metadata?.trocar_senha) return <Navigate to="/definir-senha" replace />
   const vendo = !!vistaAtual() && profile.role === 'medica' && papeis.includes('paciente')
   if (!papeis.includes(profile.role) && !vendo) return <Navigate to={profile.role === 'paciente' ? '/app' : '/painel'} replace />
   if (needsConsent && !vendo) return <Consentimento />

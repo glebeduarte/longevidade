@@ -9,7 +9,7 @@ import { dataBR } from '../../lib/faixas'
 import { idadeEm } from '../../lib/clinica'
 import { Sugestoes } from './obesidade'
 import { SEL_MATRICULA, STATUS_MATRICULA, fase, nomePrograma, type Checkin, type Encontro, type Matricula } from '../../lib/programa'
-import { AcessoPronto, TrocarSenha, senhaSugerida } from './acesso'
+import { AcessoPronto, SENHA_PADRAO, TrocarSenha } from './acesso'
 
 export async function convidar(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('convidar', {
@@ -303,7 +303,7 @@ export function Pacientes() {
   const [mats, setMats] = useState<Record<string, Matricula>>({})
   const [prog, setProg] = useState('')
   const [abrir, setAbrir] = useState(false)
-  const vazio = () => ({ full_name: '', email: '', phone: '', birth_date: '', location: 'equilibre', senha: senhaSugerida() })
+  const vazio = () => ({ full_name: '', email: '', phone: '', birth_date: '', location: 'equilibre' })
   const [f, setF] = useState(vazio)
   const [msg, setMsg] = useState<{ t: 'ok' | 'erro'; m: string } | null>(null)
   const [enviando, setEnviando] = useState(false)
@@ -348,9 +348,8 @@ export function Pacientes() {
     e.preventDefault()
     setEnviando(true); setMsg(null)
     try {
-      if (f.senha.length < 6) throw new Error('A senha precisa ter pelo menos 6 caracteres.')
-      await convidar({ role: 'paciente', full_name: f.full_name, email: f.email, senha: f.senha, patient: { phone: f.phone, birth_date: f.birth_date, location: f.location } })
-      setCriado({ nome: f.full_name, email: f.email, senha: f.senha, telefone: f.phone })
+      await convidar({ role: 'paciente', full_name: f.full_name, email: f.email, senha: SENHA_PADRAO, patient: { phone: f.phone, birth_date: f.birth_date, location: f.location } })
+      setCriado({ nome: f.full_name, email: f.email, senha: SENHA_PADRAO, telefone: f.phone })
       carregar()
     } catch (err) { setMsg({ t: 'erro', m: (err as Error).message }) }
     setEnviando(false)
@@ -436,14 +435,14 @@ export function Pacientes() {
         {lista && filtrada.length === 0 && (
           <div className="p-5">
             <Vazio titulo={busca ? 'Nenhum resultado' : lista.length ? 'Ninguém neste filtro' : 'Nenhuma paciente ainda'}
-              texto={busca ? 'Tente outro nome ou e-mail.' : lista.length ? undefined : 'Cadastre a primeira paciente. O acesso é criado na hora, com a senha que você definir.'}
+              texto={busca ? 'Tente outro nome ou e-mail.' : lista.length ? undefined : 'Cadastre a primeira paciente. O acesso é criado na hora, com a senha padrão.'}
               acao={!lista.length ? <Botao tamanho="sm" onClick={novaPaciente}><Plus className="w-4 h-4" />Nova paciente</Botao> : undefined} />
           </div>
         )}
         {!lista && <div className="p-5 text-corpo text-apoio">Carregando</div>}
       </section>
 
-      <Folha aberto={abrir} titulo="Nova paciente" sub="O acesso é criado na hora. Passe o e-mail e a senha à paciente." onFechar={() => setAbrir(false)}>
+      <Folha aberto={abrir} titulo="Nova paciente" sub={`O acesso é criado na hora com a senha padrão ${SENHA_PADRAO}. No primeiro acesso ela cria a própria senha.`} onFechar={() => setAbrir(false)}>
         {criado ? <AcessoPronto nome={criado.nome} email={criado.email} senha={criado.senha} telefone={criado.telefone} onFechar={() => setAbrir(false)} /> : (
         <form onSubmit={enviar} className="flex flex-col gap-4">
           <Campo id="p-nome" label="Nome completo" required value={f.full_name} onChange={e => setF({ ...f, full_name: e.target.value })} />
@@ -456,8 +455,6 @@ export function Pacientes() {
             <option value="equilibre">Clínica Equilibre</option>
             <option value="spinel">Instituto Espinel</option>
           </Selecao>
-          <Campo id="p-senha" label="Senha de acesso" type="text" autoComplete="off" minLength={6} required value={f.senha} onChange={e => setF({ ...f, senha: e.target.value })}
-            dica="Já vem uma sugestão. Pode trocar por outra com pelo menos 6 caracteres." />
           {msg?.t === 'erro' && <Aviso tipo="erro">{msg.m}</Aviso>}
           <Botao type="submit" disabled={enviando} className="mt-2 w-full"><Plus className="w-4 h-4" strokeWidth={1.8} />{enviando ? 'Criando acesso' : 'Cadastrar paciente'}</Botao>
         </form>)}
@@ -488,7 +485,7 @@ export function Chave({ ligado, aoTrocar, rotulo }: { ligado: boolean; aoTrocar:
 export function Equipe() {
   const [lista, setLista] = useState<Membro[] | null>(null)
   const [abrir, setAbrir] = useState(false)
-  const vazio = () => ({ full_name: '', email: '', perms: {} as Record<string, boolean>, partner_specialty: '', senha: senhaSugerida() })
+  const vazio = () => ({ full_name: '', email: '', perms: {} as Record<string, boolean>, partner_specialty: '' })
   const [f, setF] = useState(vazio)
   const [msg, setMsg] = useState<{ t: 'ok' | 'erro'; m: string } | null>(null)
   const [criado, setCriado] = useState<{ nome: string; email: string; senha: string } | null>(null)
@@ -501,9 +498,8 @@ export function Equipe() {
   async function enviar(e: FormEvent) {
     e.preventDefault(); setMsg(null)
     try {
-      if (f.senha.length < 6) throw new Error('A senha precisa ter pelo menos 6 caracteres.')
-      await convidar({ role: 'equipe', full_name: f.full_name, email: f.email, perms: { ...f.perms, partner_specialty: f.partner_specialty }, senha: f.senha })
-      setCriado({ nome: f.full_name, email: f.email, senha: f.senha }); carregar()
+      await convidar({ role: 'equipe', full_name: f.full_name, email: f.email, perms: { ...f.perms, partner_specialty: f.partner_specialty }, senha: SENHA_PADRAO })
+      setCriado({ nome: f.full_name, email: f.email, senha: SENHA_PADRAO }); carregar()
     } catch (err) { setMsg({ t: 'erro', m: (err as Error).message }) }
   }
   async function alternar(m: Membro, k: string) {
@@ -563,13 +559,11 @@ export function Equipe() {
         </div>
       )}
 
-      <Folha aberto={abrir} titulo="Adicionar pessoa" sub="O acesso é criado na hora. Passe o e-mail e a senha à pessoa." onFechar={() => setAbrir(false)}>
+      <Folha aberto={abrir} titulo="Adicionar pessoa" sub={`O acesso é criado na hora com a senha padrão ${SENHA_PADRAO}. No primeiro acesso a pessoa cria a própria senha.`} onFechar={() => setAbrir(false)}>
         {criado ? <AcessoPronto nome={criado.nome} email={criado.email} senha={criado.senha} onFechar={() => setAbrir(false)} /> : (
         <form onSubmit={enviar} className="flex flex-col gap-4">
           <Campo id="e-nome" label="Nome" required value={f.full_name} onChange={e => setF({ ...f, full_name: e.target.value })} />
           <Campo id="e-email" label="E-mail" type="email" required value={f.email} onChange={e => setF({ ...f, email: e.target.value })} />
-          <Campo id="e-senha" label="Senha de acesso" type="text" autoComplete="off" minLength={6} required value={f.senha} onChange={e => setF({ ...f, senha: e.target.value })}
-            dica="Já vem uma sugestão. Pode trocar por outra com pelo menos 6 caracteres." />
           <fieldset className="flex flex-col gap-2 mt-1">
             <legend className="text-corpo font-medium mb-2">O que pode fazer</legend>
             {PERMS.map(([k, r, d]) => (

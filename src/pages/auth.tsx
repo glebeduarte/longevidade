@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { SENHA_PADRAO } from '../lib/senha'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
@@ -104,13 +105,15 @@ export function DefinirSenha() {
   const [senha, setSenha] = useState('')
   const [conf, setConf] = useState('')
   const [erro, setErro] = useState('')
+  const obrigatoria = !!session?.user.user_metadata?.trocar_senha
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
-    if (senha.length < 8) return setErro('A senha precisa ter pelo menos 8 caracteres.')
+    if (senha.length < 6) return setErro('A senha precisa ter pelo menos 6 caracteres.')
+    if (senha === SENHA_PADRAO) return setErro('Escolha uma senha diferente da senha padrão.')
     if (senha !== conf) return setErro('As duas senhas não são iguais.')
-    const { error } = await supabase.auth.updateUser({ password: senha })
-    if (error) return setErro('Não foi possível salvar a senha. Peça um novo link.')
+    const { error } = await supabase.auth.updateUser({ password: senha, data: { trocar_senha: false } })
+    if (error) return setErro('Não foi possível salvar a senha. Tente de novo.')
     await refresh()
     nav(destino(profile?.role), { replace: true })
   }
@@ -128,6 +131,7 @@ export function DefinirSenha() {
   return (
     <Moldura>
       <Titulo>Crie sua senha</Titulo>
+      {obrigatoria && <Aviso>Você entrou com a senha provisória. Crie agora a sua senha pessoal para continuar. Ela vale para as próximas vezes.</Aviso>}
       <form onSubmit={enviar} className="flex flex-col gap-6">
         <Campo id="senha" label="Nova senha" type="password" autoComplete="new-password" required value={senha} onChange={e => setSenha(e.target.value)} />
         <Campo id="conf" label="Repita a senha" type="password" autoComplete="new-password" required value={conf} onChange={e => setConf(e.target.value)} />

@@ -1,5 +1,6 @@
 // Cria o acesso de paciente ou membro da equipe.
-// Caminho usado pelo painel: cadastro direto com senha (sem e-mail, sem link). A pessoa já entra com e-mail e senha.
+// Caminho usado pelo painel: cadastro direto com a senha padrão (sem e-mail, sem link). O acesso nasce marcado com
+// trocar_senha, e o app obriga a pessoa a criar a própria senha no primeiro login.
 // O convite por e-mail continua aqui só por compatibilidade.
 // Médica cadastra qualquer perfil. Equipe com permissão de cadastro cadastra só pacientes.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4'
@@ -65,14 +66,14 @@ Deno.serve(async (req) => {
         uid = data?.[0]?.id ?? null
       }
       if (uid) {
-        const { error } = await admin.auth.admin.updateUserById(uid, { password: b.senha, email_confirm: true })
+        const { error } = await admin.auth.admin.updateUserById(uid, { password: b.senha, email_confirm: true, user_metadata: { trocar_senha: true } })
         if (error) return json({ erro: 'Não foi possível trocar a senha.' }, 400)
         return json({ ok: true })
       }
       if (b.role !== 'paciente') return json({ erro: 'Acesso não encontrado.' }, 404)
       // Ainda não existe acesso (ficha antiga sem login): cria agora com a senha
       const { error } = await admin.auth.admin.createUser({
-        email, password: b.senha, email_confirm: true, user_metadata: { full_name: b.full_name.trim() },
+        email, password: b.senha, email_confirm: true, user_metadata: { full_name: b.full_name.trim(), trocar_senha: true },
       })
       if (error) return json({ erro: 'Não foi possível criar o acesso.' }, 400)
       return json({ ok: true })
@@ -94,7 +95,7 @@ Deno.serve(async (req) => {
     let inv: { user: { id: string } | null }
     if (b.senha) {
       const { data, error } = await admin.auth.admin.createUser({
-        email, password: b.senha, email_confirm: true, user_metadata: { full_name: b.full_name.trim() },
+        email, password: b.senha, email_confirm: true, user_metadata: { full_name: b.full_name.trim(), trocar_senha: true },
       })
       if (error || !data.user) {
         const existe = /already|registered|exists/i.test(error?.message ?? '')
@@ -102,7 +103,7 @@ Deno.serve(async (req) => {
           // Ficha antiga com convite pendente: o acesso já existe, então só define a senha e confirma
           const { data: pr } = await admin.from('profiles').select('id, role').ilike('email', email).limit(1)
           if (!pr?.[0] || pr[0].role !== 'paciente') return json({ erro: 'Já existe um acesso com este e-mail.' }, 400)
-          const { error: e2 } = await admin.auth.admin.updateUserById(pr[0].id, { password: b.senha, email_confirm: true })
+          const { error: e2 } = await admin.auth.admin.updateUserById(pr[0].id, { password: b.senha, email_confirm: true, user_metadata: { trocar_senha: true } })
           if (e2) return json({ erro: 'Não foi possível criar o acesso.' }, 400)
           await admin.from('patients').update({ user_id: pr[0].id }).ilike('email', email).is('user_id', null)
           return json({ ok: true })

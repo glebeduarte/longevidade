@@ -1,15 +1,11 @@
-// Cadastro direto com senha: sem convite, sem link por e-mail.
-// A médica ou a equipe define a senha (já vem uma sugestão simples) e passa à pessoa, de preferência pelo WhatsApp.
+// Cadastro direto com a senha padrão: sem convite, sem link por e-mail.
+// No primeiro acesso a pessoa é obrigada a criar a própria senha.
 import { useState } from 'react'
 import { Check, Copy, KeyRound, MessageCircle } from 'lucide-react'
-import { Aviso, Botao, Campo } from '../../components/ui'
+import { Aviso, Botao } from '../../components/ui'
+import { SENHA_PADRAO } from '../../lib/senha'
 import { convidar } from './painel'
-
-/** Senha fácil de digitar no celular: só minúsculas e números, sem letras parecidas. */
-export function senhaSugerida() {
-  const n = String(Math.floor(1000 + Math.random() * 9000))
-  return `bartira${n}`
-}
+export { SENHA_PADRAO }
 
 export function mensagemAcesso(nome: string, email: string, senha: string) {
   const primeiro = nome.trim().split(' ')[0]
@@ -18,9 +14,9 @@ export function mensagemAcesso(nome: string, email: string, senha: string) {
     '',
     `Entre em: ${location.origin}/entrar`,
     `E-mail: ${email.trim().toLowerCase()}`,
-    `Senha: ${senha}`,
+    `Senha provisória: ${senha}`,
     '',
-    'Se quiser, depois você troca a senha em "Esqueci minha senha".',
+    'No primeiro acesso o app pede para você criar a sua própria senha.',
   ].join('\n')
 }
 
@@ -35,10 +31,10 @@ export function AcessoPronto({ nome, email, senha, telefone, onFechar }: { nome:
   }
   return (
     <div className="flex flex-col gap-4">
-      <Aviso tipo="ok">Acesso criado. {nome.trim().split(' ')[0]} já pode entrar com este e-mail e esta senha.</Aviso>
+      <Aviso tipo="ok">Acesso criado. {nome.trim().split(' ')[0]} entra com este e-mail e a senha provisória e, no primeiro acesso, cria a própria senha.</Aviso>
       <dl className="painel-tom p-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-corpo">
         <dt className="text-apoio">E-mail</dt><dd className="font-medium break-all">{email.trim().toLowerCase()}</dd>
-        <dt className="text-apoio">Senha</dt><dd className="font-medium tabular-nums select-all">{senha}</dd>
+        <dt className="text-apoio">Senha provisória</dt><dd className="font-medium tabular-nums select-all">{senha}</dd>
       </dl>
       <div className="flex flex-wrap gap-2">
         <Botao type="button" variante="linha" onClick={copiar}>{copiado ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}{copiado ? 'Mensagem copiada' : 'Copiar mensagem'}</Botao>
@@ -49,30 +45,28 @@ export function AcessoPronto({ nome, email, senha, telefone, onFechar }: { nome:
   )
 }
 
-/** Botão "Nova senha": abre um campo com sugestão e grava na hora. Serve para quem esqueceu e para fichas sem acesso. */
+/** Botão "Nova senha": volta o acesso para a senha padrão e obriga a pessoa a criar outra no próximo login.
+ *  Também cria o acesso de fichas antigas que ainda não têm login. */
 export function TrocarSenha({ role, nome, email, telefone, rotulo = 'Nova senha', aoConcluir }: { role: 'paciente' | 'equipe'; nome: string; email: string; telefone?: string | null; rotulo?: string; aoConcluir?: () => void }) {
   const [aberto, setAberto] = useState(false)
-  const [senha, setSenha] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
   const [feito, setFeito] = useState(false)
-  const abrir = () => { setSenha(senhaSugerida()); setErro(''); setFeito(false); setAberto(true) }
+  const abrir = () => { setErro(''); setFeito(false); setAberto(true) }
   async function salvar() {
-    if (senha.length < 6) return setErro('A senha precisa ter pelo menos 6 caracteres.')
     setSalvando(true); setErro('')
-    try { await convidar({ role, full_name: nome, email, senha, redefinir: true }); setFeito(true); aoConcluir?.() }
+    try { await convidar({ role, full_name: nome, email, senha: SENHA_PADRAO, redefinir: true }); setFeito(true); aoConcluir?.() }
     catch (e) { setErro((e as Error).message) }
     setSalvando(false)
   }
   if (!aberto) return <Botao tamanho="sm" variante="linha" onClick={abrir}><KeyRound className="w-4 h-4" strokeWidth={1.8} />{rotulo}</Botao>
   return (
     <div className="w-full cartao p-4 flex flex-col gap-3">
-      {feito ? <AcessoPronto nome={nome} email={email} senha={senha} telefone={telefone} onFechar={() => setAberto(false)} /> : <>
-        <Campo id={`nova-senha-${email}`} label="Nova senha" type="text" autoComplete="off" minLength={6} value={senha} onChange={e => setSenha(e.target.value)}
-          dica="A senha anterior deixa de valer. Passe a nova à pessoa." />
+      {feito ? <AcessoPronto nome={nome} email={email} senha={SENHA_PADRAO} telefone={telefone} onFechar={() => setAberto(false)} /> : <>
+        <p className="text-corpo">A senha de {nome.trim().split(' ')[0]} volta a ser a senha padrão (<span className="font-medium">{SENHA_PADRAO}</span>). A senha atual deixa de valer e, no próximo acesso, o sistema pede uma nova.</p>
         {erro && <Aviso tipo="erro">{erro}</Aviso>}
         <div className="flex gap-2">
-          <Botao tamanho="sm" disabled={salvando} onClick={salvar}>{salvando ? 'Salvando' : 'Salvar senha'}</Botao>
+          <Botao tamanho="sm" disabled={salvando} onClick={salvar}>{salvando ? 'Salvando' : 'Confirmar'}</Botao>
           <Botao tamanho="sm" variante="linha" onClick={() => setAberto(false)}>Cancelar</Botao>
         </div>
       </>}
