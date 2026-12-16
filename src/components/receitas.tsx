@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Download, FileText, Upload, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { classeSugerida } from '../lib/diabetes'
 import { useAuth } from '../auth/AuthProvider'
 import { Aviso, Botao } from './ui'
 import { Icone } from './icones'
@@ -100,6 +101,7 @@ export function ReceitasEquipe({ pid, aoMudar }: { pid: string; aoMudar: () => v
     if (error || !rx) return `${arquivo.name}: não foi possível salvar a receita.`
     await supabase.from('conducts').insert(itens.map(i => ({
       patient_id: pid, kind: 'medicacao', title: i.nome, detail: i.posologia || null, started_at: d.emitida_em, prescription_id: rx.id, created_by: session?.user.id,
+      drug_class: classeSugerida(`${i.nome} ${i.principio}`) || null,
     })))
     return null
   }

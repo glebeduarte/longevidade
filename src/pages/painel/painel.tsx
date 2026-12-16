@@ -8,7 +8,7 @@ import { Aviso, Botao, Campo, Iniciais, Selecao, Selo, Titulo, Vazio } from '../
 import { dataBR } from '../../lib/faixas'
 import { idadeEm } from '../../lib/clinica'
 import { Sugestoes } from './obesidade'
-import { SEL_MATRICULA, STATUS_MATRICULA, fase, nomePrograma, type Checkin, type Encontro, type Matricula } from '../../lib/programa'
+import { SEL_MATRICULA, STATUS_MATRICULA, modulos, nomePrograma, textoFase, type Checkin, type Encontro, type Matricula } from '../../lib/programa'
 import { AcessoPronto, SENHA_PADRAO, TrocarSenha } from './acesso'
 
 export async function convidar(body: Record<string, unknown>) {
@@ -293,7 +293,7 @@ export function Folha({ aberto, titulo, sub, onFechar, children }: { aberto: boo
 
 type Paciente = { id: string; full_name: string; email: string; birth_date: string | null; location: string | null; status: string; user_id: string | null; created_at: string }
 
-const faseRotulo = (m?: Matricula) => { const f = m && m.status === 'ativa' ? fase(m) : null; return f ? (f.fase === 'ativa' ? 'Fase ativa' : 'Manutenção') : null }
+const faseRotulo = (m?: Matricula) => m && m.status === 'ativa' ? textoFase(m, true) : null
 
 export function Pacientes() {
   const [lista, setLista] = useState<Paciente[] | null>(null)
@@ -374,9 +374,12 @@ export function Pacientes() {
           <option value="">Todos os programas</option>
           {linhas.map(([id, l]) => <optgroup key={id} label={l.nome}>
             <option value={`l|${id}`}>{l.nome}: todas</option>
-            {[...l.planos].flatMap(([pid, n]) => Object.values(mats).some(x => x.program_id === pid && x.active_end_date)
-              ? [<option key={pid} value={`p|${pid}`}>{n}</option>, <option key={pid + 'a'} value={`p|${pid}|Fase ativa`}>{n} · fase ativa</option>, <option key={pid + 'm'} value={`p|${pid}|Manutenção`}>{n} · manutenção</option>]
-              : [<option key={pid} value={`p|${pid}`}>{n}</option>])}
+            {[...l.planos].flatMap(([pid, n]) => {
+              const exemplo = Object.values(mats).find(x => x.program_id === pid && x.active_end_date)
+              if (!exemplo) return [<option key={pid} value={`p|${pid}`}>{n}</option>]
+              const { ativa, manutencao } = modulos(exemplo).fases
+              return [<option key={pid} value={`p|${pid}`}>{n}</option>, <option key={pid + 'a'} value={`p|${pid}|${ativa}`}>{n} · {ativa.toLowerCase()}</option>, <option key={pid + 'm'} value={`p|${pid}|${manutencao}`}>{n} · {manutencao.toLowerCase()}</option>]
+            })}
           </optgroup>)}
           <option value="-">Sem programa</option>
         </select>

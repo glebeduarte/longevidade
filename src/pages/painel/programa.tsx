@@ -4,6 +4,8 @@ import { Check, ChevronDown, Plus, Trash2, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { linhasObesidade, type CheckinObesidade } from '../../lib/checkin-obesidade'
 import { EvolucaoObesidade, Sugestoes } from './obesidade'
+import { MatrizConsulta, PerfilDiabetesBloco } from './diabetes'
+import { textoJanela } from '../../lib/diabetes'
 import { linhasMensal, paraRevisao, type CheckinMensal } from '../../lib/checkin-mensal'
 import { DIAS_SEMANA, PILARES, STATUS_META, semana, type Marcacao, type Meta } from '../../lib/metas'
 import { SECOES, textoResposta, visivel, type Avaliacao } from '../../lib/avaliacao'
@@ -12,7 +14,7 @@ import { Aviso, Bloco, Botao, Selo, Vazio } from '../../components/ui'
 import { dataBR } from '../../lib/faixas'
 import { COR, Icone, type Tema } from '../../components/icones'
 import {
-  ACAO_MATRICULA, ADESAO, LOCAL, SEL_MATRICULA, STATUS_ENCONTRO, STATUS_MATRICULA, TIPO_ITEM, dataHora, dia, fase, hojeISO, mesDoPrograma, nomePrograma,
+  ACAO_MATRICULA, ADESAO, LOCAL, SEL_MATRICULA, STATUS_ENCONTRO, STATUS_MATRICULA, TIPO_ITEM, dataHora, dia, fase, hojeISO, mesDoPrograma, modulos, nomePrograma, textoFase,
   type Checkin, type Encontro, type EventoMatricula, type ItemProtocolo, type Linha, type Matricula, type Programa, type Protocolo,
 } from '../../lib/programa'
 
@@ -45,12 +47,15 @@ export function AbaPrograma({ pid, nome, podeGerir, clinico, aoEncerrar }:
   if (!mat || (nova && encerrada)) return podeGerir ? <NovaMatricula pid={pid} aoSalvar={carregar} /> : <Aviso>Esta paciente ainda não foi matriculada em um programa.</Aviso>
 
   const trilha = !!mat.programs?.schedule
+  const linhaSlug = mat.programs?.program_lines?.slug
+  const obes = linhaSlug === 'obesidade'
+  const diab = linhaSlug === 'diabetes'
   const enc = mat.programs?.program_lines ? mat.programs : null
   if (mat.status === 'rascunho' || mat.status === 'aguardando')
     return <div className="flex flex-col gap-4">
       <Aviso>{nomePrograma(enc ?? mat.programs)} · {STATUS_MATRICULA[mat.status]}. A agenda de consultas e check-ins é criada quando o acompanhamento começa.</Aviso>
       {podeGerir && <Iniciar mat={mat} aoSalvar={carregar} />}
-      <Historico eventos={eventos} />
+      <Historico eventos={eventos} planos={modulos(mat).matriz} />
     </div>
 
   const encontros = todosEncontros.filter(e => e.enrollment_id === mat.id)
@@ -69,26 +74,27 @@ export function AbaPrograma({ pid, nome, podeGerir, clinico, aoEncerrar }:
         <div className="bg-folha px-5 py-4"><p className="rotulo">{mat.programs?.program_lines?.name ?? 'Programa'}</p><p className="text-bloco font-medium mt-1.5">{mat.programs?.name.replace(/^Longevidade /, 'Plano ')}</p><p className="text-meta text-apoio">{dataBR(mat.start_date)} a {dataBR(mat.end_date)}</p></div>
         <div className="bg-folha px-5 py-4"><p className="rotulo">Momento</p><p className="numero mt-1">{!ativa ? STATUS_MATRICULA[mat.status] : <>Mês {mes}<span className="text-meta text-apoio"> de {total}</span></>}</p>
           <div className="mt-2 flex gap-1" aria-hidden="true">{Array.from({ length: total }, (_, i) => <span key={i} className={`h-1 flex-1 rounded-full ${i < mes ? 'bg-cafe' : 'bg-tom'}`} />)}</div>
-          {ff && <p className="text-meta text-apoio mt-1.5">{ff.fase === 'ativa' ? `Fase ativa até ${dataBR(ff.transicao)}` : `Manutenção desde ${dataBR(ff.transicao)}`}</p>}</div>
-        <div className="bg-folha px-5 py-4"><p className="rotulo">Encontros</p><p className="numero mt-1">{encontros.filter(e => e.status === 'realizado').length}<span className="text-meta text-apoio"> de {encontros.filter(e => e.status !== 'cancelado').length} realizados</span></p></div>
+          {ff && <p className="text-meta text-apoio mt-1.5">{textoFase(mat)}</p>}</div>
+        <div className="bg-folha px-5 py-4"><p className="rotulo">{diab ? 'Consultas' : 'Encontros'}</p><p className="numero mt-1">{encontros.filter(e => e.status === 'realizado').length}<span className="text-meta text-apoio"> de {encontros.filter(e => e.status !== 'cancelado').length} realizados</span></p></div>
         <div className="bg-folha px-5 py-4"><p className="rotulo">Adesão aos check-ins</p><p className="numero mt-1">{vencidos ? Math.round((respondidos / vencidos) * 100) : 0}%<span className="text-meta text-apoio"> · {respondidos} de {vencidos}</span></p></div>
       </section>
 
       <div className="grid xl:grid-cols-12 gap-4 items-start">
         <div className="xl:col-span-7 flex flex-col gap-4">
-          <Encontros lista={encontros} podeGerir={podeGerir && !encerrada} aoMudar={carregar} />
-          {trilha && <EvolucaoObesidade pid={pid} mat={mat} />}
-          {trilha && <Metas pid={pid} mat={mat} podeEditar={!encerrada} />}
-          {trilha && <AvaliacaoPainel pid={pid} podeRevisar={podeGerir} />}
+          <Encontros lista={encontros} pid={pid} podeGerir={podeGerir && !encerrada} clinico={clinico} aoMudar={carregar} />
+          {obes && <EvolucaoObesidade pid={pid} mat={mat} />}
+          {obes && <Metas pid={pid} mat={mat} podeEditar={!encerrada} />}
+          {obes && <AvaliacaoPainel pid={pid} podeRevisar={podeGerir} />}
           {trilha && clinico && <MapaAnexo pid={pid} mat={mat} />}
           {clinico && <Protocolos pid={pid} podeEditar={!encerrada} />}
         </div>
         <div className="xl:col-span-5 flex flex-col gap-4">
-          {trilha && <Sugestoes pid={pid} podeDecidir={podeGerir} />}
+          {diab && clinico && <PerfilDiabetesBloco pid={pid} podeEditar={!encerrada} />}
+          {obes && <Sugestoes pid={pid} podeDecidir={podeGerir} />}
           {trilha && podeGerir && !encerrada && <TrilhaFase mat={mat} aoMudar={carregar} />}
-          {trilha && podeGerir && !encerrada && <Combinados mat={mat} aoMudar={carregar} />}
+          {obes && podeGerir && !encerrada && <Combinados mat={mat} aoMudar={carregar} />}
           <LinhaCheckins lista={checkins} />
-          {trilha && <Historico eventos={eventos} />}
+          {trilha && <Historico eventos={eventos} planos={diab} />}
           {podeGerir && !encerrada && <Encerrar pid={pid} nome={nome} mat={mat} aoEncerrar={() => { carregar(); aoEncerrar() }} />}
         </div>
       </div>
@@ -114,7 +120,7 @@ function Planos({ planos, sel, setSel }: { planos: Programa[]; sel: string; setS
         <button key={x.id} role="radio" aria-checked={sel === x.id} onClick={() => setSel(x.id)}
           className={`text-left rounded-lg border p-3.5 transition-colors ${sel === x.id ? 'border-cafe bg-folha' : 'border-borda bg-folha/70 hover:border-controle'}`}>
           <p className="text-corpo font-medium">{x.name.replace(/^Longevidade /, '')}</p>
-          <p className="text-meta text-apoio mt-0.5">{x.duration_months} meses{x.active_months ? ` · ${x.active_months} de fase ativa` : ` · ${x.encounters} encontros${x.slug === 'completo' ? ' + parceiros' : ''}`}</p>
+          <p className="text-meta text-apoio mt-0.5">{x.duration_months} meses{x.schedule && 'consultas' in x.schedule ? ` · ${x.encounters} consultas` : x.active_months ? ` · ${x.active_months} de fase ativa` : ` · ${x.encounters} encontros${x.slug === 'completo' ? ' + parceiros' : ''}`}</p>
           {x.description && <p className="text-meta text-apoio mt-1.5">{x.description}</p>}
           {x.price_cents > 0 && <p className="text-corpo tabular-nums mt-2">{preco(x.price_cents)}</p>}
         </button>
@@ -165,17 +171,18 @@ function NovaMatricula({ pid, aoSalvar }: { pid: string; aoSalvar: () => void })
         {l && <>
           {l.description && <p className="text-meta text-apoio">{l.description}</p>}
           <Planos planos={doPrograma} sel={sel} setSel={setSel} />
-          {comTrilha && <p className="text-meta text-apoio">A trilha é decisão clínica: considere gravidade, complicações, reganho, comportamento alimentar e limitações, e não só o IMC. Ela pode ser trocada depois, com justificativa.</p>}
+          {comTrilha && l.slug === 'diabetes' && <p className="text-meta text-apoio">Todo paciente faz a mesma avaliação de entrada. O plano define a duração e as reavaliações, e pode ser trocado depois com justificativa, por exemplo do Ajuste para o Anual.</p>}
+          {comTrilha && l.slug === 'obesidade' && <p className="text-meta text-apoio">A trilha é decisão clínica: considere gravidade, complicações, reganho, comportamento alimentar e limitações, e não só o IMC. Ela pode ser trocada depois, com justificativa.</p>}
           {comTrilha && (
             <div role="radiogroup" aria-label="Situação" className="flex flex-col gap-1.5">
               <label className="flex items-start gap-2 text-corpo"><input type="radio" className="mt-1 accent-cafe" checked={aguardar} onChange={() => setAguardar(true)} />Aguardando avaliação inicial: a agenda é criada quando a médica iniciar o acompanhamento.</label>
-              <label className="flex items-start gap-2 text-corpo"><input type="radio" className="mt-1 accent-cafe" checked={!aguardar} onChange={() => setAguardar(false)} />Iniciar agora, com a agenda da trilha a partir da data abaixo.</label>
+              <label className="flex items-start gap-2 text-corpo"><input type="radio" className="mt-1 accent-cafe" checked={!aguardar} onChange={() => setAguardar(false)} />Iniciar agora, com a agenda {l.slug === 'diabetes' ? 'do plano' : 'da trilha'} a partir da data abaixo.</label>
             </div>
           )}
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1.5"><span className="text-corpo font-medium">Início{comTrilha && aguardar ? ' previsto' : ''}</span>
               <input type="date" value={inicio} onChange={e => setInicio(e.target.value)} className="campo w-auto" /></label>
-            {fim && <p className="text-corpo text-apoio pb-3">Termina em {dataBR(fim)}{p?.active_months ? ` · fase ativa até ${dataBR(somaMeses(inicio, p.active_months))}` : ''}</p>}
+            {fim && <p className="text-corpo text-apoio pb-3">Termina em {dataBR(fim)}{p?.active_months ? ` · ${(l.modules.fases?.ativa ?? 'fase ativa').toLowerCase()} até ${dataBR(somaMeses(inicio, p.active_months))}` : ''}</p>}
             <Botao className="ml-auto" disabled={!p} onClick={salvar}>Matricular</Botao>
           </div>
         </>}
@@ -200,13 +207,13 @@ function Iniciar({ mat, aoSalvar }: { mat: Matricula; aoSalvar: () => void }) {
     aoSalvar()
   }
   return (
-    <Bloco icone={<Icone tema="protocolo" fundo tamanho={36} />} titulo="Iniciar acompanhamento" sub="Depois da avaliação inicial, confirme a trilha e a data de início.">
+    <Bloco icone={<Icone tema="protocolo" fundo tamanho={36} />} titulo="Iniciar acompanhamento" sub={`Depois da avaliação inicial, confirme ${modulos(mat).matriz ? 'o plano' : 'a trilha'} e a data de início.`}>
       <div className="flex flex-col gap-3">
         <Planos planos={doPrograma} sel={sel} setSel={setSel} />
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1.5"><span className="text-corpo font-medium">Início</span>
             <input type="date" value={inicio} onChange={e => setInicio(e.target.value)} className="campo w-auto" /></label>
-          {p && <p className="text-corpo text-apoio pb-3">Fase ativa até {dataBR(somaMeses(inicio, p.active_months ?? 0))} · termina em {dataBR(somaMeses(inicio, p.duration_months))}</p>}
+          {p && <p className="text-corpo text-apoio pb-3">{p.active_months ? `${modulos(mat).fases.ativa} até ${dataBR(somaMeses(inicio, p.active_months))} · ` : ''}termina em {dataBR(somaMeses(inicio, p.duration_months))}</p>}
           <Botao className="ml-auto" disabled={!p} onClick={iniciar}>Iniciar e gerar a agenda</Botao>
         </div>
         {erro && <Aviso tipo="erro">{erro}</Aviso>}
@@ -226,7 +233,7 @@ const ACOES: Array<[string, string, string]> = [
 ]
 
 function TrilhaFase({ mat, aoMudar }: { mat: Matricula; aoMudar: () => void }) {
-  const { planos } = usePlanos()
+  const { planos: todos } = usePlanos()
   const [acao, setAcao] = useState('')
   const [motivo, setMotivo] = useState('')
   const [data, setData] = useState('')
@@ -234,8 +241,11 @@ function TrilhaFase({ mat, aoMudar }: { mat: Matricula; aoMudar: () => void }) {
   const [erro, setErro] = useState<string | null>(null)
   const pausada = mat.status === 'pausada'
   const ff = fase(mat)
+  const planos = modulos(mat).matriz
   const opcoes = ACOES.filter(([k]) => pausada ? k === 'retomar' || k === 'prazo' || k === 'trilha'
     : k !== 'retomar' && (ff?.fase === 'ativa' ? k !== 'voltar_ativa' : k !== 'antecipar_manutencao' && k !== 'prolongar_ativa'))
+    .filter(([k]) => !planos || ['trilha', 'pausar', 'retomar', 'prazo'].includes(k))
+    .map(([k, r, t]): [string, string, string] => planos && k === 'trilha' ? [k, 'Trocar o plano', 'A agenda futura é refeita pelo novo plano, a partir de hoje. Consultas já feitas continuam valendo e não se repetem.'] : [k, r, t])
   const pedeData = ['antecipar_manutencao', 'prolongar_ativa', 'voltar_ativa', 'retomar', 'prazo'].includes(acao)
   const atual = ACOES.find(a => a[0] === acao)
 
@@ -247,16 +257,16 @@ function TrilhaFase({ mat, aoMudar }: { mat: Matricula; aoMudar: () => void }) {
   }
 
   return (
-    <Bloco icone={<Icone tema="evolucao" fundo tamanho={36} />} titulo="Trilha e fase"
-      sub={`${mat.programs?.name}${pausada ? ' · pausada' : ff ? (ff.fase === 'ativa' ? ` · fase ativa até ${dataBR(ff.transicao)}` : ` · manutenção desde ${dataBR(ff.transicao)}`) : ''}`}>
+    <Bloco icone={<Icone tema="evolucao" fundo tamanho={36} />} titulo={planos ? 'Plano' : 'Trilha e fase'}
+      sub={`${mat.programs?.name}${pausada ? ' · pausada' : ff ? ` · ${textoFase(mat)}` : ''}`}>
       <div className="flex flex-col gap-3">
         <label className="flex flex-col gap-1.5"><span className="text-corpo font-medium">Mudança</span>
           <select value={acao} onChange={e => { setAcao(e.target.value); setErro(null) }} className="campo">
             <option value="">Escolha</option>{opcoes.map(([k, r]) => <option key={k} value={k}>{r}</option>)}
           </select></label>
         {atual && <p className="text-meta text-apoio">{atual[2]}</p>}
-        {acao === 'trilha' && <select value={trilha} onChange={e => setTrilha(e.target.value)} className="campo" aria-label="Nova trilha">
-          <option value="">Nova trilha</option>{planos.filter(x => x.line_id === mat.programs?.line_id && x.id !== mat.program_id).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+        {acao === 'trilha' && <select value={trilha} onChange={e => setTrilha(e.target.value)} className="campo" aria-label={planos ? 'Novo plano' : 'Nova trilha'}>
+          <option value="">{planos ? 'Novo plano' : 'Nova trilha'}</option>{todos.filter(x => x.line_id === mat.programs?.line_id && x.id !== mat.program_id).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>}
         {pedeData && <label className="flex flex-col gap-1.5"><span className="text-corpo font-medium">{acao === 'antecipar_manutencao' ? 'Início da manutenção (vazio: hoje)' : acao === 'retomar' ? 'Novo término (opcional)' : acao === 'prazo' ? 'Novo término' : 'Novo fim da fase ativa'}</span>
           <input type="date" value={data} onChange={e => setData(e.target.value)} className="campo w-auto" /></label>}
@@ -472,14 +482,14 @@ function AvaliacaoPainel({ pid, podeRevisar }: { pid: string; podeRevisar: boole
   )
 }
 
-function Historico({ eventos }: { eventos: EventoMatricula[] }) {
+function Historico({ eventos, planos = false }: { eventos: EventoMatricula[]; planos?: boolean }) {
   if (!eventos.length) return null
   return (
     <Bloco icone={<Icone tema="evolucao" fundo tamanho={36} />} titulo="Histórico da matrícula" semPad>
       <ul className="pb-2">
         {eventos.map(e => (
           <li key={e.id} className="px-5 py-2.5 border-t border-regra">
-            <p className="text-corpo font-medium">{ACAO_MATRICULA[e.kind] ?? e.kind}</p>
+            <p className="text-corpo font-medium">{planos && e.kind === 'trilha' ? 'Plano alterado' : ACAO_MATRICULA[e.kind] ?? e.kind}</p>
             {e.reason && <p className="text-corpo">{e.reason}</p>}
             <p className="text-meta text-apoio">{dataHora(e.at)}{e.profiles?.full_name ? ` · ${e.profiles.full_name}` : ''}</p>
           </li>
@@ -489,20 +499,29 @@ function Historico({ eventos }: { eventos: EventoMatricula[] }) {
   )
 }
 
-function Encontros({ lista, podeGerir, aoMudar }: { lista: Encontro[]; podeGerir: boolean; aoMudar: () => void }) {
+function Encontros({ lista, pid, podeGerir, clinico, aoMudar }: { lista: Encontro[]; pid: string; podeGerir: boolean; clinico: boolean; aoMudar: () => void }) {
   const [edit, setEdit] = useState<string | null>(null)
+  const [matriz, setMatriz] = useState<string | null>(null)
   const [quando, setQuando] = useState('')
+  const [erro, setErro] = useState<{ id: string; m: string } | null>(null)
+  const comMatriz = lista.some(e => e.matriz)
 
   async function mudar(e: Encontro, patch: Partial<Encontro>) {
-    await supabase.from('encounters').update(patch).eq('id', e.id); setEdit(null); aoMudar()
+    setErro(null)
+    const { error } = await supabase.from('encounters').update(patch).eq('id', e.id)
+    if (error) return setErro({ id: e.id, m: error.message })
+    setEdit(null); aoMudar()
   }
   const tom = (s: Encontro['status']) => s === 'realizado' ? 'ok' : s === 'agendado' ? 'escuro' : s === 'faltou' ? 'risco' : 'neutro'
 
   return (
-    <Bloco icone={<Icone tema="encontro" fundo tamanho={36} />} titulo="Encontros" sub="Gerados pelo plano. Agende, registre a presença ou ajuste a data." semPad>
+    <Bloco icone={<Icone tema="encontro" fundo tamanho={36} />} titulo={comMatriz ? 'Consultas' : 'Encontros'} semPad
+      sub={comMatriz ? 'Geradas pelo plano. Cada consulta é concluída pela matriz, com os itens obrigatórios feitos ou justificados.' : 'Gerados pelo plano. Agende, registre a presença ou ajuste a data.'}>
       <ol className="pb-2">
         {lista.map(e => {
           const prox = e.status === 'agendado' || (e.status === 'previsto' && e.target_date >= hojeISO())
+          const pendente = e.status === 'agendado' || e.status === 'previsto'
+          const janela = e.status === 'previsto' ? textoJanela(e.target_date, e.janela_dias ?? null) : null
           return (
             <li key={e.id} className="px-5 py-3 border-t border-regra">
               <div className="flex items-center gap-3">
@@ -511,12 +530,16 @@ function Encontros({ lista, podeGerir, aoMudar }: { lista: Encontro[]; podeGerir
                   <p className={`text-corpo font-medium ${e.status === 'cancelado' ? 'line-through text-apoio' : ''}`}>{e.title}</p>
                   <p className="text-meta text-apoio">
                     {e.status === 'realizado' && e.done_at && !e.scheduled_at ? `realizado em ${dataBR(e.done_at)}` : e.scheduled_at ? dataHora(e.scheduled_at) : `previsto para ${dataBR(e.target_date)}`}
-                    {e.location ? ` · ${LOCAL[e.location]}` : ''}
+                    {janela ? ` · ${janela}` : ''}{e.location ? ` · ${LOCAL[e.location]}` : ''}
                   </p>
                 </div>
+                {e.matriz && clinico && (
+                  <button onClick={() => { setMatriz(matriz === e.id ? null : e.id); setEdit(null) }} aria-expanded={matriz === e.id}
+                    className={`h-8 px-3 rounded-full border text-meta transition-colors ${matriz === e.id ? 'border-cafe bg-cafe text-creme' : 'border-borda hover:border-controle'}`}>Matriz {e.matriz}</button>
+                )}
                 <Selo tom={tom(e.status)}>{STATUS_ENCONTRO[e.status]}</Selo>
-                {podeGerir && prox && (
-                  <button onClick={() => { setEdit(edit === e.id ? null : e.id); setQuando(e.scheduled_at ? new Date(new Date(e.scheduled_at).getTime() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : `${e.target_date}T09:00`) }}
+                {podeGerir && (prox || (e.matriz && pendente)) && (
+                  <button onClick={() => { setEdit(edit === e.id ? null : e.id); setMatriz(null); setQuando(e.scheduled_at ? new Date(new Date(e.scheduled_at).getTime() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : `${e.target_date}T09:00`) }}
                     aria-expanded={edit === e.id} aria-label={`Opções de ${e.title}`} className="w-8 h-8 grid place-items-center rounded hover:bg-tom text-apoio">
                     <ChevronDown className={`w-4 h-4 transition-transform ${edit === e.id ? 'rotate-180' : ''}`} />
                   </button>
@@ -527,10 +550,14 @@ function Encontros({ lista, podeGerir, aoMudar }: { lista: Encontro[]; podeGerir
                   <label className="flex flex-col gap-1"><span className="text-meta text-apoio">Data e hora</span>
                     <input type="datetime-local" value={quando} onChange={x => setQuando(x.target.value)} className="campo w-auto" /></label>
                   <Botao tamanho="sm" variante="linha" onClick={() => mudar(e, { status: 'agendado', scheduled_at: new Date(quando).toISOString() })}>{e.scheduled_at ? 'Remarcar' : 'Agendar'}</Botao>
-                  <Botao tamanho="sm" onClick={() => mudar(e, { status: 'realizado', done_at: new Date().toISOString() })}><Check className="w-4 h-4" />Realizado</Botao>
+                  {e.matriz
+                    ? clinico && <Botao tamanho="sm" onClick={() => { setMatriz(e.id); setEdit(null) }}><Check className="w-4 h-4" />Concluir pela matriz</Botao>
+                    : <Botao tamanho="sm" onClick={() => mudar(e, { status: 'realizado', done_at: new Date().toISOString() })}><Check className="w-4 h-4" />Realizado</Botao>}
                   <Botao tamanho="sm" variante="texto" onClick={() => mudar(e, { status: 'faltou' })}>Faltou</Botao>
                 </div>
               )}
+              {erro?.id === e.id && <div className="mt-2 ml-5"><Aviso tipo="erro">{erro.m}</Aviso></div>}
+              {matriz === e.id && <div className="mt-3 ml-5"><MatrizConsulta enc={e} pid={pid} podeEditar={clinico && e.status !== 'cancelado'} aoMudar={aoMudar} /></div>}
             </li>
           )
         })}

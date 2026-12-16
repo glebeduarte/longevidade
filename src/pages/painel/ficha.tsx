@@ -91,7 +91,7 @@ export function FichaPaciente() {
 
       <Abas rotulo="Seções da ficha" itens={ABAS} atual={aba} aoTrocar={trocar} />
 
-      {aba === 'atendimento' && (clinico ? <AbaAtendimento pid={p.id} nascimento={p.birth_date} /> : <SemAcesso />)}
+      {aba === 'atendimento' && (clinico ? <AbaAtendimento pid={p.id} nascimento={p.birth_date} classes={slugPrograma === 'diabetes'} /> : <SemAcesso />)}
       {aba === 'programa' && <AbaPrograma pid={p.id} nome={p.full_name} podeGerir={can(profile, perms, 'can_manage_patients')} clinico={clinico} aoEncerrar={() => supabase.from('patients').select('*').eq('id', p.id).maybeSingle().then(({ data }) => setP(data))} />}
       {aba === 'exames' && <AbaExames pid={p.id} nascimento={p.birth_date} podeLancar={podeLancar} bio={<AbaBio pid={p.id} podeLancar={podeLancar} />} />}
       {aba === 'estilo' && <AbaEstilo pid={p.id} questionarios={<AbaQuestionarios pid={p.id} podeEnviar={can(profile, perms, 'can_manage_patients')} ocultos={md.questionarios_ocultos} />} />}
@@ -237,6 +237,7 @@ const CAMPOS: Array<[string, string, string]> = [
   ['bmi', 'IMC', 'kg/m²'], ['body_water', 'Água corporal total', 'L'], ['protein', 'Proteína', 'kg'], ['minerals', 'Minerais', 'kg'],
   ['ffm', 'Massa livre de gordura', 'kg'], ['whr', 'Relação cintura-quadril', ''], ['visceral_level', 'Gordura visceral', 'nível'], ['obesity_degree', 'Grau de obesidade', '%'],
   ['bmr', 'Taxa metabólica basal', 'kcal'], ['smi', 'SMI', 'kg/m²'], ['inbody_score', 'Pontuação InBody', 'pts'], ['recommended_kcal', 'Ingestão recomendada', 'kcal'],
+  ['phase_angle', 'Ângulo de fase', '°'],
 ]
 const SEG: Array<[string, string]> = [['braco_d', 'Braço direito'], ['braco_e', 'Braço esquerdo'], ['tronco', 'Tronco'], ['perna_d', 'Perna direita'], ['perna_e', 'Perna esquerda']]
 const DESTAQUE = ['weight', 'smm', 'fat_mass', 'pbf', 'visceral_level', 'inbody_score']

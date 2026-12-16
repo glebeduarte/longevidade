@@ -1,5 +1,5 @@
 import type { CheckinV2 } from './checkin'
-export type Modulos = { menopausa?: boolean; checkin?: boolean; checkin_versao?: string; avaliacao_inicial?: boolean; bateria_inicial?: string[]; metas?: boolean; conteudo_por_fase?: boolean; calculos?: string[]; questionarios_ocultos?: string[] }
+export type Modulos = { tema?: string; matriz?: boolean; fases?: { ativa: string; manutencao: string }; menopausa?: boolean; checkin?: boolean; checkin_versao?: string; avaliacao_inicial?: boolean; bateria_inicial?: string[]; metas?: boolean; conteudo_por_fase?: boolean; calculos?: string[]; questionarios_ocultos?: string[] }
 export type Linha = { id: string; slug: string; name: string; description: string | null; modules: Modulos; sort: number; active: boolean }
 export type Programa = {
   id: string; slug: string; name: string; duration_months: number; encounters: number; price_cents: number
@@ -33,6 +33,7 @@ export function modulos(m: Matricula | null | undefined): Required<Modulos> {
     avaliacao_inicial: md.avaliacao_inicial ?? false, bateria_inicial: md.bateria_inicial ?? [], metas: md.metas ?? false, conteudo_por_fase: md.conteudo_por_fase ?? false,
     calculos: md.calculos ?? ['prevent', 'frax', 'tev', 'preensao', 'gail', 'fib4', 'ckd', 'calcio'],
     questionarios_ocultos: md.questionarios_ocultos ?? [],
+    tema: md.tema ?? '', matriz: md.matriz ?? false, fases: md.fases ?? { ativa: 'Fase ativa', manutencao: 'Manutenção' },
   }
 }
 
@@ -49,7 +50,17 @@ export function fase(m: Matricula): { fase: 'ativa' | 'manutencao'; transicao: s
   if (!m.active_end_date) return null
   return { fase: hojeISO() < m.active_end_date ? 'ativa' : 'manutencao', transicao: m.active_end_date }
 }
+/** "Fase ativa até 10/03" ou, no Diabetes, "Ajuste até 10/03" e "Seguimento desde 10/03". */
+export function textoFase(m: Matricula, curto = false) {
+  const f = fase(m)
+  if (!f) return null
+  const r = modulos(m).fases
+  const d = dia(f.transicao).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })
+  if (curto) return f.fase === 'ativa' ? r.ativa : r.manutencao
+  return f.fase === 'ativa' ? `${r.ativa} até ${d}` : `${r.manutencao} desde ${d}`
+}
 export type Encontro = {
+  matriz?: string | null; janela_dias?: number | null
   id: string; enrollment_id: string; patient_id: string; number: number; kind: 'inicial' | 'seguimento' | 'final' | 'parceiro' | 'reavaliacao'
   title: string; target_date: string; scheduled_at: string | null; status: 'previsto' | 'agendado' | 'realizado' | 'faltou' | 'cancelado'
   location: 'equilibre' | 'spinel' | null; notes: string | null; done_at: string | null

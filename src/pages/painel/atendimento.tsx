@@ -6,11 +6,13 @@ import { Icone } from '../../components/icones'
 import { useAuth } from '../../auth/AuthProvider'
 import { Botao } from '../../components/ui'
 import { dataBR } from '../../lib/faixas'
+import { CLASSE, classeSugerida, type Classe } from '../../lib/diabetes'
 import { calculados, idadeEm, nivelDe, ultimas, type Indicador, type Medida } from '../../lib/clinica'
 
 type Nota = { id: string; kind: 'evolucao' | 'anotacao'; noted_at: string; body: string; author: string | null; profiles: { full_name: string | null } | null }
 type Problema = { id: string; title: string; detail: string | null; active: boolean; created_at: string; resolved_at: string | null }
-type Conduta = { id: string; kind: 'medicacao' | 'plano'; title: string; detail: string | null; active: boolean; started_at: string; ended_at: string | null; prescription_id?: string | null }
+type Conduta = { id: string; kind: 'medicacao' | 'plano'; title: string; detail: string | null; active: boolean; started_at: string; ended_at: string | null; prescription_id?: string | null
+  drug_class?: Classe | null; replaces?: string | null; change_reason?: string | null }
 
 const MODELOS: Record<string, string> = {
   'Primeiro encontro': `Queixa principal:
@@ -47,12 +49,12 @@ Ajustes no plano de cuidado:`,
 
 const campo = 'campo'
 
-export function AbaAtendimento({ pid, nascimento }: { pid: string; nascimento: string | null }) {
+export function AbaAtendimento({ pid, nascimento, classes = false }: { pid: string; nascimento: string | null; classes?: boolean }) {
   return (
     <div className="grid xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-6 items-start">
       <div className="flex flex-col gap-6 min-w-0">
         <Evolucao pid={pid} />
-        <Condutas pid={pid} />
+        <Condutas pid={pid} classes={classes} />
       </div>
       <div className="flex flex-col gap-6 min-w-0">
         <Problemas pid={pid} nascimento={nascimento} />
@@ -171,10 +173,12 @@ function Evolucao({ pid }: { pid: string }) {
   )
 }
 
-function Condutas({ pid }: { pid: string }) {
+/** classes: pede a classe de cada medicação (programa Diabetes), usada nas regras da matriz e nos lembretes. */
+function Condutas({ pid, classes = false }: { pid: string; classes?: boolean }) {
   const { session } = useAuth()
   const [lista, setLista] = useState<Conduta[]>([])
-  type Linha = { title: string; detail: string }
+  type Linha = { title: string; detail: string; classe?: Classe | '' }
+  const [ajuste, setAjuste] = useState<{ id: string; detail: string; motivo: string; erro?: string } | null>(null)
   const [novo, setNovo] = useState<{ kind: 'medicacao' | 'plano'; itens: Linha[] } | null>(null)
   const [salvando, setSalvando] = useState(false)
   const validos = (novo?.itens ?? []).filter(i => i.title.trim())
@@ -191,8 +195,19 @@ function Condutas({ pid }: { pid: string }) {
     setSalvando(true)
     await supabase.from('conducts').insert(validos.map(i => ({
       patient_id: pid, kind: novo.kind, title: i.title.trim(), detail: i.detail.trim() || null, created_by: session?.user.id,
+      drug_class: novo.kind === 'medicacao' && classes ? (i.classe || classeSugerida(i.title) || null) : null,
     })))
     setSalvando(false); setNovo(null); carregar()
+  }
+  async function ajustar() {
+    if (!ajuste) return
+    const { error } = await supabase.rpc('ajustar_conduta', { p_id: ajuste.id, p_detalhe: ajuste.detail, p_motivo: ajuste.motivo })
+    if (error) return setAjuste({ ...ajuste, erro: error.message.includes('motivo') ? 'Informe o motivo da mudança.' : 'Não foi possível salvar.' })
+    setAjuste(null); carregar()
+  }
+  async function classificar(c: Conduta, classe: string) {
+    await supabase.from('conducts').update({ drug_class: classe || null }).eq('id', c.id)
+    carregar()
   }
   async function encerrar(c: Conduta) {
     await supabase.from('conducts').update({ active: false, ended_at: new Date().toISOString().slice(0, 10) }).eq('id', c.id)
@@ -223,12 +238,38 @@ function Condutas({ pid }: { pid: string }) {
                 {itens.map(c => (
                   <li key={c.id} className={`group py-2.5 border-b border-regra last:border-0 flex gap-3 ${c.active ? '' : 'opacity-55'}`}>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[15px]">{c.title}</p>
+                      <p className="text-[15px]">{c.title}{c.drug_class && classes ? <span className="ml-2 text-meta text-apoio">{CLASSE[c.drug_class]}</span> : null}</p>
                       <p className="text-meta text-apoio">{c.prescription_id ? 'Com receita · ' : ''}{c.detail ? `${c.detail} · ` : ''}desde {dataBR(c.started_at)}{c.ended_at ? ` até ${dataBR(c.ended_at)}` : ''}</p>
+                      {c.change_reason && <p className="text-meta text-apoio">Ajuste: {c.change_reason}</p>}
+                      {c.active && k === 'medicacao' && classes && !c.drug_class && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-meta">
+                          <span className="text-terracota">Sem classe</span>
+                          {classeSugerida(c.title) && <button onClick={() => classificar(c, classeSugerida(c.title))} className="h-[30px] px-3 rounded-full border border-cafe text-cafe hover:bg-cafe hover:text-creme">
+                            Confirmar {CLASSE[classeSugerida(c.title) as Classe]}</button>}
+                          <select aria-label={`Classe de ${c.title}`} value="" onChange={e => classificar(c, e.target.value)} className="campo !min-h-[30px] w-auto text-meta py-0">
+                            <option value="">{classeSugerida(c.title) ? 'Outra classe' : 'Escolha a classe'}</option>
+                            {(Object.keys(CLASSE) as Classe[]).map(x => <option key={x} value={x}>{CLASSE[x]}</option>)}
+                          </select>
+                        </div>
+                      )}
+                      {ajuste?.id === c.id && (
+                        <div className="mt-2 flex flex-col gap-2">
+                          <label className="flex flex-col gap-1 text-meta text-apoio">Nova dose e horário
+                            <input autoFocus value={ajuste.detail} onChange={e => setAjuste({ ...ajuste, detail: e.target.value })} className={`${campo} min-h-[40px]`} /></label>
+                          <label className="flex flex-col gap-1 text-meta text-apoio">Motivo
+                            <input value={ajuste.motivo} onChange={e => setAjuste({ ...ajuste, motivo: e.target.value })} onKeyDown={e => e.key === 'Enter' && ajustar()} className={`${campo} min-h-[40px]`} placeholder="Ex.: glicemia de jejum acima da meta" /></label>
+                          {ajuste.erro && <p className="text-meta text-terracota">{ajuste.erro}</p>}
+                          <div className="flex gap-2"><Botao tamanho="sm" onClick={ajustar} disabled={!ajuste.motivo.trim()}>Salvar ajuste</Botao><Botao tamanho="sm" variante="texto" onClick={() => setAjuste(null)}>Cancelar</Botao></div>
+                        </div>
+                      )}
                     </div>
-                    {c.active && (
-                      <button onClick={() => encerrar(c)} aria-label={`Encerrar ${c.title}`}
-                        className="text-meta text-apoio hover:text-terracota opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity">Encerrar</button>
+                    {c.active && ajuste?.id !== c.id && (
+                      <div className="flex flex-col items-end gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                        {k === 'medicacao' && <button onClick={() => setAjuste({ id: c.id, detail: c.detail ?? '', motivo: '' })} aria-label={`Ajustar ${c.title}`}
+                          className="text-meta text-apoio hover:text-cafe">Ajustar</button>}
+                        <button onClick={() => encerrar(c)} aria-label={`Encerrar ${c.title}`}
+                          className="text-meta text-apoio hover:text-terracota">Encerrar</button>
+                      </div>
                     )}
                   </li>
                 ))}
@@ -241,9 +282,14 @@ function Condutas({ pid }: { pid: string }) {
                         <label className="sr-only" htmlFor={`cd-${k}-${n}`}>Nome</label>
                         <input id={`cd-${k}-${n}`} autoFocus={n === novo.itens.length - 1} value={it.title} onChange={e => mudar(n, 'title', e.target.value)}
                           placeholder={k === 'medicacao' ? 'Ex.: Estradiol gel 0,75 mg' : 'Ex.: Caminhar 30 min, 5x por semana'} className={`${campo} min-h-[44px]`} />
+                        {k === 'medicacao' && classes && (
+                          <select aria-label="Classe" value={it.classe || classeSugerida(it.title)} onChange={e => mudar(n, 'classe', e.target.value)} className={`${campo} min-h-[44px]`}>
+                            <option value="">Classe</option>{(Object.keys(CLASSE) as Classe[]).map(x => <option key={x} value={x}>{CLASSE[x]}</option>)}
+                          </select>
+                        )}
                         <label className="sr-only" htmlFor={`cdd-${k}-${n}`}>Posologia ou detalhe</label>
                         <input id={`cdd-${k}-${n}`} value={it.detail} onChange={e => mudar(n, 'detail', e.target.value)}
-                          placeholder={k === 'medicacao' ? 'Posologia' : 'Detalhe'} className={`${campo} min-h-[44px]`}
+                          placeholder={k === 'medicacao' ? (classes ? 'Dose e horário' : 'Posologia') : 'Detalhe'} className={`${campo} min-h-[44px]`}
                           onKeyDown={e => e.key === 'Enter' && salvar()} />
                       </div>
                       {novo.itens.length > 1 && (

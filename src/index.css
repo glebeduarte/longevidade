@@ -207,9 +207,15 @@ html[data-programa="obesidade"] {
   --c-programa: 78 88 57;
   --c-fundo: 245 245 237; --c-tom: 234 235 222; --c-ativo: 222 225 207;
 }
+/* Diabetes em terracota (#9a5a42), com fundo levemente rosado a partir do off-white. */
+html[data-programa="diabetes"] {
+  --c-programa: 154 90 66;
+  --c-fundo: 248 242 238; --c-tom: 240 229 222; --c-ativo: 232 216 206;
+}
 .selo-programa { display: inline-flex; align-items: center; gap: .4rem; height: 1.6rem; padding: 0 .65rem; border-radius: 999px; font-size: 12.5px; font-weight: 500;
   color: rgb(var(--c-programa, 140 118 96)); background: rgb(var(--c-programa, 140 118 96) / .1); border: 1px solid rgb(var(--c-programa, 140 118 96) / .35); }
 .selo-programa::before { content: ''; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; }
 .ponto-programa { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; flex-shrink: 0; }
 .ponto-programa[data-p="longevidade"] { background: rgb(73 60 50); }
 .ponto-programa[data-p="obesidade"] { background: rgb(78 88 57); }
+.ponto-programa[data-p="diabetes"] { background: rgb(154 90 66); }
