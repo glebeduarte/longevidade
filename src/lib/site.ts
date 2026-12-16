@@ -20,16 +20,13 @@ export const CONTATO = {
   avisoWhatsapp: 'O WhatsApp é para agendamento e informações administrativas. Orientações clínicas acontecem na consulta e no plano de cuidado.',
 }
 
-/** Link do WhatsApp de agendamento de cada local (mesmos números do Linktree). */
+/** Link do WhatsApp de agendamento do local (mesmo número da página de links). Desde 16/12/2026 a doutora atende só na Clínica Equilibre. */
 export const linkWhatsapp = (numero: string) =>
   `https://wa.me/${numero}?text=${encodeURIComponent(CONTATO.mensagemWhatsapp)}`
 
 export const LOCAIS = [
   { nome: 'Clínica Equilibre', endereco: 'Av. Campos Sales, 901, salas 801/802, Tirol, Natal/RN, 59020-300', telefone: '(84) 99200-5446', whatsapp: '5584992005446',
     horario: 'Segunda, das 13h às 19h. Terça a sexta, das 8h às 13h.', mapa: 'https://share.google/HLzGxzB2sYYGaSWTX', foto: { src: '/site/local-equilibre.jpg', alt: 'Recepção da Clínica Equilibre, no Tirol' } as { src: string; alt: string } | undefined },
-  { nome: 'Instituto Espinel', endereco: 'R. Dr. José Gonçalves, 1720, Lagoa Nova, Natal/RN, 59056-570', telefone: '(84) 99926-5863', whatsapp: '5584999265863',
-    horario: 'Terça, das 14h às 18h.', mapa: 'https://share.google/KxsHgPtP4gCyhnu1B',
-    foto: { src: '/site/local-espinel.jpg', alt: 'Fachada do Instituto Espinel, na Rua Dr. José Gonçalves, em Lagoa Nova' } },
 ]
 
 /** Menu principal. Os dois programas têm endereço próprio (/longevidade e /obesidade). */
@@ -329,7 +326,7 @@ export const PROGRAMA = {
     ['A consulta inicial faz parte do programa?', 'Não. Ela é a avaliação completa que vem antes, e é nela que conversamos se o programa faz sentido para você.'],
     ['Posso trocar de formato depois?', 'Sim. É possível começar no Essencial e ampliar, conversando com a equipe.'],
     ['Como falo com a equipe entre os encontros?', 'Pelo check-in do app, toda semana. É por ele que a equipe acompanha você e responde.'],
-    ['Onde acontecem os encontros?', 'Na Clínica Equilibre e no Instituto Espinel, em Natal. Alguns encontros podem ser por teleconsulta.'],
+    ['Onde acontecem os encontros?', 'Na Clínica Equilibre, em Natal. Alguns encontros podem ser por teleconsulta.'],
   ] as Array<[string, string]>,
 }
 
@@ -386,6 +383,6 @@ export const OBESIDADE = {
     ['Vou precisar me pesar toda semana?', 'Não. O peso entra no check-in mensal. No app, você pode escolher não ver o gráfico do seu peso; a equipe continua acompanhando.'],
     ['Homens podem participar?', 'Sim. O programa atende adultos, homens e mulheres.'],
     ['Os exames estão incluídos?', 'Os exames de laboratório e de imagem são feitos fora, pelo plano de saúde ou particular. A solicitação, a leitura e a comparação fazem parte do programa.'],
-    ['Onde acontecem as consultas?', 'Na Clínica Equilibre e no Instituto Espinel, em Natal. Algumas consultas podem ser por teleconsulta.'],
+    ['Onde acontecem as consultas?', 'Na Clínica Equilibre, em Natal. Algumas consultas podem ser por teleconsulta.'],
   ] as Array<[string, string]>,
 }

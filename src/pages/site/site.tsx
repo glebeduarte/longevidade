@@ -58,7 +58,7 @@ function useRevelar(chave: string) {
   }, [chave])
 }
 
-/** Todo botão de agendar abre a escolha do local; cada local leva ao WhatsApp da sua secretaria. */
+/** Todo botão de agendar abre a janela de agendamento; cada local leva ao WhatsApp da sua secretaria. */
 const abrirAgendar = () => window.dispatchEvent(new Event('abrir-agendar'))
 function Agendar({ rotulo = 'Agendar consulta', className = '' }: { claro?: boolean; rotulo?: string; className?: string }) {
   return <button type="button" onClick={abrirAgendar} className={`site-btn site-btn-agendar ${className}`}><MessageCircle className="w-4 h-4" />{rotulo}</button>
@@ -99,7 +99,7 @@ function JanelaAgendar() {
           <h2 id="t-agendar" className="site-display text-[30px] leading-tight">Onde você quer ser atendida?</h2>
           <button type="button" onClick={() => setAberta(false)} aria-label="Fechar" className="p-1 -m-1"><X className="w-6 h-6" /></button>
         </div>
-        <p className="mt-2 mb-6 text-[15px] text-apoio">Escolha o local e fale com a secretaria pelo WhatsApp.</p>
+        <p className="mt-2 mb-6 text-[15px] text-apoio">{LOCAIS.length > 1 ? 'Escolha o local e fale com a secretaria pelo WhatsApp.' : 'Fale com a secretaria pelo WhatsApp.'}</p>
         <OpcoesAgendar />
       </div>
     </div>
@@ -306,7 +306,7 @@ export function SiteInicio() {
             {INICIO.atalhos.map(([r, to]) => <li key={to}><Link to={to} className="inline-flex h-10 items-center rounded-full bg-tom px-4 text-[15px] text-apoio hover:bg-ativo hover:text-texto transition-colors">{r}</Link></li>)}
           </ul>
           <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-4"><Agendar /><a href="#areas" className="site-link text-[17px]">Como posso ajudar</a></div>
-          <p className="mt-10 text-[14px] text-apoio">{CONTATO.crm} · {CONTATO.rqe} · Clínica Equilibre e Instituto Espinel</p>
+          <p className="mt-10 text-[14px] text-apoio">{CONTATO.crm} · {CONTATO.rqe} · {LOCAIS.map(l => l.nome).join(' e ')}, Natal</p>
         </div>
         <div className="lg:col-start-8 lg:col-span-5"><Prova f={FOTOS.retrato} abre className="aspect-[4/5] max-h-[82svh]" /></div>
       </div>
@@ -661,7 +661,7 @@ function Fechamento() {
       <div aria-hidden="true" className="textura textura-clara absolute inset-0" />
       <div className="rv site-wrap relative py-[clamp(80px,10vw,150px)] flex flex-col items-start gap-6">
         <h2 id="t-fim" className="site-display text-[clamp(36px,3.4vw,56px)]">Vamos começar pela conversa</h2>
-        <p className="text-[17px] max-w-[44ch]">A equipe ajuda a escolher o local e o horário, e explica como se preparar para a primeira consulta.</p>
+        <p className="text-[17px] max-w-[44ch]">A equipe ajuda a escolher o horário e explica como se preparar para a primeira consulta.</p>
         <Agendar claro />
       </div>
     </section>
@@ -1201,24 +1201,28 @@ export function SiteConteudos() {
 export function SiteContato() {
   usePagina('Contato e agendamento', 'Agende sua consulta com a Dra. Bartira Rebouças em Natal.')
   return (<>
-    <Cabeca titulo="Agende sua consulta" texto="Consulta presencial em Natal ou teleconsulta, inclusive para quem mora fora do Brasil. A equipe ajuda a escolher o local e o horário." f={FOTOS.equilibre}>
+    <Cabeca titulo="Agende sua consulta" texto="Consulta presencial em Natal ou teleconsulta, inclusive para quem mora fora do Brasil. A equipe ajuda a escolher o horário." f={FOTOS.apresentacao}>
       <div id="agendar" className="mt-9 max-w-[460px] scroll-mt-24"><OpcoesAgendar /></div>
       <p className="mt-6 text-[16px] max-w-[48ch]">{CONTATO.horarioEquipe}</p>
       <p className="mt-2 text-[14px] text-apoio max-w-[48ch]">{CONTATO.avisoWhatsapp} Não atendemos planos de saúde. Emitimos nota fiscal para reembolso.</p>
     </Cabeca>
     <section id="locais" className="site-wrap scroll-mt-24 pb-[clamp(90px,10vw,160px)]" aria-labelledby="t-locais">
       <h2 id="t-locais" className="rv site-h2">Onde eu atendo</h2>
-      <div className="rv mt-10 grid md:grid-cols-2 gap-4">
+      {/* Com um local só, o cartão fica deitado: foto à esquerda e dados à direita */}
+      <div className={`rv mt-10 grid gap-4 ${LOCAIS.length > 1 ? 'md:grid-cols-2' : ''}`}>
         {LOCAIS.map(l => (
-          <div key={l.nome} className="bg-tom p-8 flex flex-col gap-3">
-            {l.foto && <img src={l.foto.src} alt={l.foto.alt} loading="lazy" className="-mx-8 -mt-8 mb-4 w-[calc(100%+4rem)] aspect-[4/3] object-cover" />}
-            <h3 className="site-display text-[32px]">{l.nome}</h3>
-            <p className="flex gap-3 text-[17px]"><MapPin className="w-5 h-5 shrink-0 mt-1" />{l.endereco}</p>
-            <p className="flex gap-3 text-[17px]"><Clock className="w-5 h-5 shrink-0 mt-1" />{l.horario}</p>
-            <p className="flex gap-3 text-[17px]"><Phone className="w-5 h-5 shrink-0 mt-1" />{l.telefone}</p>
-            <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <a href={linkWhatsapp(l.whatsapp)} target="_blank" rel="noreferrer" className="site-btn site-btn-agendar !h-11 !px-5 !text-[14px]"><MessageCircle className="w-4 h-4" />Agendar nesta clínica</a>
-              {l.mapa && <a href={l.mapa} target="_blank" rel="noreferrer" className="site-link text-[17px]">Ver no mapa</a>}
+          <div key={l.nome} className={`bg-tom grid ${LOCAIS.length > 1 ? '' : 'md:grid-cols-2'}`}>
+            {l.foto && <img src={l.foto.src} alt={l.foto.alt} loading="lazy" className="w-full h-full aspect-[4/3] object-cover" />}
+            <div className="p-8 lg:p-10 flex flex-col justify-center gap-3">
+              <h3 className="site-display text-[32px]">{l.nome}</h3>
+              <p className="flex gap-3 text-[17px]"><MapPin className="w-5 h-5 shrink-0 mt-1" />{l.endereco}</p>
+              <p className="flex gap-3 text-[17px]"><Clock className="w-5 h-5 shrink-0 mt-1" />{l.horario}</p>
+              <p className="flex gap-3 text-[17px]"><Phone className="w-5 h-5 shrink-0 mt-1" />{l.telefone}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <a href={linkWhatsapp(l.whatsapp)} target="_blank" rel="noreferrer" className="site-btn site-btn-agendar !h-11 !px-5 !text-[14px]"><MessageCircle className="w-4 h-4" />{LOCAIS.length > 1 ? 'Agendar nesta clínica' : 'Agendar pelo WhatsApp'}</a>
+                {l.mapa && <a href={l.mapa} target="_blank" rel="noreferrer" className="site-link text-[17px]">Ver no mapa</a>}
+              </div>
+              <p className="text-[15px] text-apoio">Também atendo por teleconsulta, inclusive quem mora fora do Brasil.</p>
             </div>
           </div>
         ))}
