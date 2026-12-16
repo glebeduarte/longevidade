@@ -333,7 +333,7 @@ export function VerComo() {
           <ul>{filtrada.map((p, i) => (
             <li key={p.id} className={`px-5 py-3 flex items-center gap-3 ${i ? 'border-t border-regra' : ''}`}>
               <Iniciais nome={p.full_name} />
-              <div className="flex-1 min-w-0"><p className="text-corpo font-medium truncate">{p.full_name}</p><p className="text-meta text-apoio truncate">{p.user_id ? 'Já acessou o app' : 'Convite ainda não aceito'} · {p.email}</p></div>
+              <div className="flex-1 min-w-0"><p className="text-corpo font-medium truncate">{p.full_name}</p><p className="text-meta text-apoio truncate">{p.user_id ? 'Já acessou o app' : 'Ainda sem acesso'} · {p.email}</p></div>
               <Botao tamanho="sm" variante="linha" onClick={() => abrir(p)}><Eye className="w-4 h-4" />Ver como</Botao>
             </li>))}
           </ul>

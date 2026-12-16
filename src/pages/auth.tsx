@@ -62,7 +62,7 @@ export function Entrar() {
       </form>
       <div className="flex items-center justify-between border-t border-borda pt-5">
         <Link to="/esqueci" className="text-corpo text-apoio hover:text-texto underline-offset-4 hover:underline">Esqueci minha senha</Link>
-        <span className="text-meta text-apoio/80">Acesso por convite</span>
+        <span className="text-meta text-apoio/80">Acesso liberado pela equipe</span>
       </div>
     </Moldura>
   )

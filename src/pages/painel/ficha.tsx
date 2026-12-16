@@ -14,7 +14,7 @@ import { AbaMapa } from './mapa'
 import { AbaPrograma } from './programa'
 import { SEL_MATRICULA, STATUS_MATRICULA, modulos, type Matricula } from '../../lib/programa'
 import { AbaRiscos } from './riscos'
-import { convidar } from './painel'
+import { TrocarSenha } from './acesso'
 
 type Paciente = { id: string; full_name: string; email: string; phone: string | null; birth_date: string | null; location: string | null; status: string; user_id: string | null }
 type Questionario = { id: string; slug: string; name: string; domain: string; sort: number }
@@ -35,8 +35,6 @@ export function FichaPaciente() {
   const [p, setP] = useState<Paciente | null>(null)
   const [aba, setAba] = useState<Aba>(() => (new URLSearchParams(location.search).get('aba') as Aba) || 'atendimento')
   const [mapa, setMapa] = useState<string | null>(null)
-  const [convite, setConvite] = useState<{ t: 'ok' | 'erro'; m: string } | null>(null)
-  const [reenviando, setReenviando] = useState(false)
   const [mat, setMat] = useState<Matricula | null | undefined>(undefined)
 
   useEffect(() => {
@@ -58,15 +56,6 @@ export function FichaPaciente() {
   const clinico = can(profile, perms, 'can_view_clinical')
   const md = modulos(mat)
   const podeLancar = can(profile, perms, 'can_upload_measurements')
-  async function reenviarConvite() {
-    if (!p?.email) return
-    setReenviando(true); setConvite(null)
-    try {
-      await convidar({ role: 'paciente', full_name: p.full_name, email: p.email, reenviar: true })
-      setConvite({ t: 'ok', m: `Convite reenviado para ${p.email}.` })
-    } catch (err) { setConvite({ t: 'erro', m: (err as Error).message }) }
-    setReenviando(false)
-  }
   const trocar = (k: Aba) => { setAba(k); history.replaceState(null, '', `?aba=${k}`) }
   const idade = p.birth_date ? Math.floor((Date.now() - new Date(p.birth_date).getTime()) / 3.15576e10) : null
 
@@ -92,13 +81,13 @@ export function FichaPaciente() {
             <Botao tamanho="sm" variante="linha" onClick={() => { entrarVista({ pid: p.id, nome: p.full_name.replace(/\s*\(teste\)/, ''), userId: p.user_id }); nav('/app') }}><Eye className="w-4 h-4" />Ver como paciente</Botao>
           )}
           {mapa && <button onClick={() => trocar('mapa')} className="rounded-full focus-visible:outline-2"><Selo tom="alerta">Mapa em andamento</Selo></button>}
-          {p.status === 'encerrada' ? <Selo>Programa encerrado</Selo> : p.user_id ? <Selo tom="ok">Acesso ativo</Selo> : <Selo>Convite enviado</Selo>}
-          {p.status === 'ativa' && p.email && can(profile, perms, 'can_manage_patients') && (
-            <Botao tamanho="sm" variante="linha" disabled={reenviando} onClick={reenviarConvite}><Send className="w-4 h-4" strokeWidth={1.8} />{reenviando ? 'Reenviando' : 'Reenviar convite'}</Botao>
-          )}
+          {p.status === 'encerrada' ? <Selo>Programa encerrado</Selo> : p.user_id ? <Selo tom="ok">Acesso ativo</Selo> : <Selo>Sem acesso</Selo>}
         </div>
+        {p.status === 'ativa' && p.email && can(profile, perms, 'can_manage_patients') && (
+          <TrocarSenha role="paciente" nome={p.full_name} email={p.email} telefone={p.phone} rotulo={p.user_id ? 'Nova senha' : 'Criar acesso'}
+            aoConcluir={() => supabase.from('patients').select('*').eq('id', p.id).maybeSingle().then(({ data }) => data && setP(data))} />
+        )}
       </header>
-      {convite && <Aviso tipo={convite.t}>{convite.m}</Aviso>}
 
       <Abas rotulo="Seções da ficha" itens={ABAS} atual={aba} aoTrocar={trocar} />
 

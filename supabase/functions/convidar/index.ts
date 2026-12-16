@@ -1,5 +1,7 @@
-// Convida paciente ou membro da equipe por e-mail.
-// Médica convida qualquer perfil. Equipe com permissão de cadastro convida só pacientes.
+// Cria o acesso de paciente ou membro da equipe.
+// Caminho usado pelo painel: cadastro direto com senha (sem e-mail, sem link). A pessoa já entra com e-mail e senha.
+// O convite por e-mail continua aqui só por compatibilidade.
+// Médica cadastra qualquer perfil. Equipe com permissão de cadastro cadastra só pacientes.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4'
 import { enviar, montar } from '../_shared/email.ts'
 
@@ -15,8 +17,10 @@ type Body = {
   redirect_to: string
   patient?: { phone?: string; birth_date?: string; location?: 'equilibre' | 'spinel' }
   perms?: Record<string, boolean | string | null>
-  /** Cadastro manual: cria o acesso já confirmado, com esta senha, sem e-mail de convite. Só para equipe. */
+  /** Cadastro direto: cria o acesso já confirmado, com esta senha, sem e-mail de convite. */
   senha?: string
+  /** Troca a senha de quem já tem cadastro (ou cria o acesso, se ainda não houver). Exige senha. */
+  redefinir?: boolean
   /** Reenvio: a pessoa já existe. Gera um link novo (convite ou criação de senha) e manda o e-mail de novo, sem recadastrar. */
   reenviar?: boolean
 }
@@ -45,6 +49,35 @@ Deno.serve(async (req) => {
 
     const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 
+    if (b.senha !== undefined && b.senha.length < 6) return json({ erro: 'A senha precisa ter pelo menos 6 caracteres.' }, 400)
+
+    if (b.redefinir) {
+      if (!b.senha) return json({ erro: 'Informe a nova senha.' }, 400)
+      // Acha o acesso pelo e-mail: ficha da paciente ou perfil
+      let uid: string | null = null
+      if (b.role === 'paciente') {
+        const { data } = await admin.from('patients').select('user_id').ilike('email', email).not('user_id', 'is', null).limit(1)
+        uid = data?.[0]?.user_id ?? null
+      }
+      if (!uid) {
+        const { data } = await admin.from('profiles').select('id, role').ilike('email', email).limit(1)
+        if (data?.[0] && b.role === 'paciente' && data[0].role !== 'paciente') return json({ erro: 'Este e-mail pertence à equipe.' }, 403)
+        uid = data?.[0]?.id ?? null
+      }
+      if (uid) {
+        const { error } = await admin.auth.admin.updateUserById(uid, { password: b.senha, email_confirm: true })
+        if (error) return json({ erro: 'Não foi possível trocar a senha.' }, 400)
+        return json({ ok: true })
+      }
+      if (b.role !== 'paciente') return json({ erro: 'Acesso não encontrado.' }, 404)
+      // Ainda não existe acesso (ficha antiga sem login): cria agora com a senha
+      const { error } = await admin.auth.admin.createUser({
+        email, password: b.senha, email_confirm: true, user_metadata: { full_name: b.full_name.trim() },
+      })
+      if (error) return json({ erro: 'Não foi possível criar o acesso.' }, 400)
+      return json({ ok: true })
+    }
+
     if (b.role === 'paciente' && !b.reenviar) {
       // Nova tentativa depois de uma falha: reaproveita a ficha ativa com o mesmo e-mail em vez de criar outra
       const { data: ja } = await admin.from('patients').select('id').ilike('email', email).eq('status', 'ativa').limit(1)
@@ -60,12 +93,22 @@ Deno.serve(async (req) => {
 
     let inv: { user: { id: string } | null }
     if (b.senha) {
-      if (b.role !== 'equipe') return json({ erro: 'Cadastro com senha é só para a equipe.' }, 400)
-      if (b.senha.length < 8) return json({ erro: 'A senha precisa ter pelo menos 8 caracteres.' }, 400)
       const { data, error } = await admin.auth.admin.createUser({
         email, password: b.senha, email_confirm: true, user_metadata: { full_name: b.full_name.trim() },
       })
-      if (error || !data.user) return json({ erro: error?.message?.includes('already') ? 'Já existe um acesso com este e-mail.' : 'Não foi possível criar o acesso.' }, 400)
+      if (error || !data.user) {
+        const existe = /already|registered|exists/i.test(error?.message ?? '')
+        if (existe && b.role === 'paciente') {
+          // Ficha antiga com convite pendente: o acesso já existe, então só define a senha e confirma
+          const { data: pr } = await admin.from('profiles').select('id, role').ilike('email', email).limit(1)
+          if (!pr?.[0] || pr[0].role !== 'paciente') return json({ erro: 'Já existe um acesso com este e-mail.' }, 400)
+          const { error: e2 } = await admin.auth.admin.updateUserById(pr[0].id, { password: b.senha, email_confirm: true })
+          if (e2) return json({ erro: 'Não foi possível criar o acesso.' }, 400)
+          await admin.from('patients').update({ user_id: pr[0].id }).ilike('email', email).is('user_id', null)
+          return json({ ok: true })
+        }
+        return json({ erro: existe ? 'Já existe um acesso com este e-mail.' : 'Não foi possível criar o acesso.' }, 400)
+      }
       inv = data
     } else {
       // Gera o link de convite e envia com o modelo visual próprio, pelo Resend

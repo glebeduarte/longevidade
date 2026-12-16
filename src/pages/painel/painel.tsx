@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { ChevronRight, Plus, Search, Send, X } from 'lucide-react'
+import { ChevronRight, Plus, Search, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { Icone, degrade, temaDoDominio, type Tema } from '../../components/icones'
@@ -9,13 +9,14 @@ import { dataBR } from '../../lib/faixas'
 import { idadeEm } from '../../lib/clinica'
 import { Sugestoes } from './obesidade'
 import { SEL_MATRICULA, STATUS_MATRICULA, fase, nomePrograma, type Checkin, type Encontro, type Matricula } from '../../lib/programa'
+import { AcessoPronto, TrocarSenha, senhaSugerida } from './acesso'
 
 export async function convidar(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('convidar', {
     body: { ...body, redirect_to: `https://bartirareboucas.com.br/definir-senha` },
   })
   if (error) {
-    let msg = 'Não foi possível enviar o convite.'
+    let msg = 'Não foi possível criar o acesso.'
     try { msg = (await (error as { context: Response }).context.json()).erro ?? msg } catch { /* sem corpo */ }
     throw new Error(msg)
   }
@@ -302,10 +303,12 @@ export function Pacientes() {
   const [mats, setMats] = useState<Record<string, Matricula>>({})
   const [prog, setProg] = useState('')
   const [abrir, setAbrir] = useState(false)
-  const vazio = { full_name: '', email: '', phone: '', birth_date: '', location: 'equilibre' }
+  const vazio = () => ({ full_name: '', email: '', phone: '', birth_date: '', location: 'equilibre', senha: senhaSugerida() })
   const [f, setF] = useState(vazio)
   const [msg, setMsg] = useState<{ t: 'ok' | 'erro'; m: string } | null>(null)
   const [enviando, setEnviando] = useState(false)
+  const [criado, setCriado] = useState<{ nome: string; email: string; senha: string; telefone: string } | null>(null)
+  const novaPaciente = () => { setF(vazio()); setCriado(null); setMsg(null); setAbrir(true) }
 
   const carregar = () => {
     supabase.from('patients').select('id, full_name, email, birth_date, location, status, user_id, created_at').order('full_name').then(({ data }) => setLista(data ?? []))
@@ -345,9 +348,10 @@ export function Pacientes() {
     e.preventDefault()
     setEnviando(true); setMsg(null)
     try {
-      await convidar({ role: 'paciente', full_name: f.full_name, email: f.email, patient: { phone: f.phone, birth_date: f.birth_date, location: f.location } })
-      setMsg({ t: 'ok', m: `Convite enviado para ${f.email}.` })
-      setF(vazio); setAbrir(false); carregar()
+      if (f.senha.length < 6) throw new Error('A senha precisa ter pelo menos 6 caracteres.')
+      await convidar({ role: 'paciente', full_name: f.full_name, email: f.email, senha: f.senha, patient: { phone: f.phone, birth_date: f.birth_date, location: f.location } })
+      setCriado({ nome: f.full_name, email: f.email, senha: f.senha, telefone: f.phone })
+      carregar()
     } catch (err) { setMsg({ t: 'erro', m: (err as Error).message }) }
     setEnviando(false)
   }
@@ -357,12 +361,12 @@ export function Pacientes() {
   return (
     <div className="flex flex-col gap-6">
       <Titulo sub={`${plural(contagem.ativas, 'paciente ativa', 'pacientes ativas')} no programa`}
-        acao={<Botao onClick={() => setAbrir(true)}><Plus className="w-4 h-4" strokeWidth={1.8} />Nova paciente</Botao>}>Pacientes</Titulo>
+        acao={<Botao onClick={novaPaciente}><Plus className="w-4 h-4" strokeWidth={1.8} />Nova paciente</Botao>}>Pacientes</Titulo>
       {msg && <Aviso tipo={msg.t}>{msg.m}</Aviso>}
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="segmentado" role="tablist" aria-label="Filtrar pacientes">
-          {([['ativas', 'Ativas'], ['convite', 'Convite pendente'], ['encerradas', 'Encerradas']] as const).map(([k, r]) => (
+          {([['ativas', 'Ativas'], ['convite', 'Sem acesso'], ['encerradas', 'Encerradas']] as const).map(([k, r]) => (
             <button key={k} role="tab" aria-selected={filtro === k} onClick={() => setFiltro(k)}>{r} <span className="tabular-nums text-apoio ml-0.5">{contagem[k]}</span></button>
           ))}
         </div>
@@ -408,7 +412,7 @@ export function Pacientes() {
                 <td className="py-2.5 px-4">{mats[p.id] ? <><span className="flex items-center gap-1.5"><span className="ponto-programa" data-p={mats[p.id].programs?.program_lines?.slug} />{mats[p.id].programs?.program_lines?.name}</span><span className="block text-meta text-apoio">{[mats[p.id].programs?.name.replace(/^Longevidade /, ''), faseRotulo(mats[p.id]), mats[p.id].status !== 'ativa' ? STATUS_MATRICULA[mats[p.id].status] : null].filter(Boolean).join(' · ')}</span></> : <span className="text-apoio/60">·</span>}</td>
                 <td className="py-2.5 px-4">{LOCAL[p.location ?? ''] ?? <span className="text-apoio/60">·</span>}</td>
                 <td className="py-2.5 px-4">{mapaSelo(mapas[p.id])}</td>
-                <td className="py-2.5 px-4">{p.status === 'encerrada' ? <Selo>Encerrado</Selo> : p.user_id ? <Selo tom="ok">Ativo</Selo> : <Selo>Convite enviado</Selo>}</td>
+                <td className="py-2.5 px-4">{p.status === 'encerrada' ? <Selo>Encerrado</Selo> : p.user_id ? <Selo tom="ok">Ativo</Selo> : <Selo>Sem acesso</Selo>}</td>
                 <td className="pr-4"><ChevronRight className="w-4 h-4 text-apoio/60" strokeWidth={1.6} /></td>
               </tr>
             ))}
@@ -432,14 +436,15 @@ export function Pacientes() {
         {lista && filtrada.length === 0 && (
           <div className="p-5">
             <Vazio titulo={busca ? 'Nenhum resultado' : lista.length ? 'Ninguém neste filtro' : 'Nenhuma paciente ainda'}
-              texto={busca ? 'Tente outro nome ou e-mail.' : lista.length ? undefined : 'Cadastre a primeira paciente. Ela recebe o convite por e-mail para criar a senha.'}
-              acao={!lista.length ? <Botao tamanho="sm" onClick={() => setAbrir(true)}><Plus className="w-4 h-4" />Nova paciente</Botao> : undefined} />
+              texto={busca ? 'Tente outro nome ou e-mail.' : lista.length ? undefined : 'Cadastre a primeira paciente. O acesso é criado na hora, com a senha que você definir.'}
+              acao={!lista.length ? <Botao tamanho="sm" onClick={novaPaciente}><Plus className="w-4 h-4" />Nova paciente</Botao> : undefined} />
           </div>
         )}
         {!lista && <div className="p-5 text-corpo text-apoio">Carregando</div>}
       </section>
 
-      <Folha aberto={abrir} titulo="Nova paciente" sub="Ela recebe o convite por e-mail para criar a senha." onFechar={() => setAbrir(false)}>
+      <Folha aberto={abrir} titulo="Nova paciente" sub="O acesso é criado na hora. Passe o e-mail e a senha à paciente." onFechar={() => setAbrir(false)}>
+        {criado ? <AcessoPronto nome={criado.nome} email={criado.email} senha={criado.senha} telefone={criado.telefone} onFechar={() => setAbrir(false)} /> : (
         <form onSubmit={enviar} className="flex flex-col gap-4">
           <Campo id="p-nome" label="Nome completo" required value={f.full_name} onChange={e => setF({ ...f, full_name: e.target.value })} />
           <Campo id="p-email" label="E-mail" type="email" required value={f.email} onChange={e => setF({ ...f, email: e.target.value })} />
@@ -451,16 +456,18 @@ export function Pacientes() {
             <option value="equilibre">Clínica Equilibre</option>
             <option value="spinel">Instituto Espinel</option>
           </Selecao>
+          <Campo id="p-senha" label="Senha de acesso" type="text" autoComplete="off" minLength={6} required value={f.senha} onChange={e => setF({ ...f, senha: e.target.value })}
+            dica="Já vem uma sugestão. Pode trocar por outra com pelo menos 6 caracteres." />
           {msg?.t === 'erro' && <Aviso tipo="erro">{msg.m}</Aviso>}
-          <Botao type="submit" disabled={enviando} className="mt-2 w-full"><Send className="w-4 h-4" strokeWidth={1.8} />{enviando ? 'Enviando' : 'Cadastrar e enviar convite'}</Botao>
-        </form>
+          <Botao type="submit" disabled={enviando} className="mt-2 w-full"><Plus className="w-4 h-4" strokeWidth={1.8} />{enviando ? 'Criando acesso' : 'Cadastrar paciente'}</Botao>
+        </form>)}
       </Folha>
     </div>
   )
 }
 
 const PERMS: Array<[string, string, string]> = [
-  ['can_manage_patients', 'Cadastrar pacientes', 'Cria fichas e envia convites'],
+  ['can_manage_patients', 'Cadastrar pacientes', 'Cria fichas e acessos'],
   ['can_upload_measurements', 'Lançar medidas e exames', 'Bioimpedância, circunferências, exames'],
   ['can_answer_checkins', 'Responder check-ins', 'Atende a fila sem sinalização'],
   ['can_view_clinical', 'Ver dados clínicos', 'Acesso a todas as fichas'],
@@ -481,9 +488,11 @@ export function Chave({ ligado, aoTrocar, rotulo }: { ligado: boolean; aoTrocar:
 export function Equipe() {
   const [lista, setLista] = useState<Membro[] | null>(null)
   const [abrir, setAbrir] = useState(false)
-  const vazio = { full_name: '', email: '', perms: {} as Record<string, boolean>, partner_specialty: '', modo: 'convite' as 'convite' | 'manual', senha: '' }
+  const vazio = () => ({ full_name: '', email: '', perms: {} as Record<string, boolean>, partner_specialty: '', senha: senhaSugerida() })
   const [f, setF] = useState(vazio)
   const [msg, setMsg] = useState<{ t: 'ok' | 'erro'; m: string } | null>(null)
+  const [criado, setCriado] = useState<{ nome: string; email: string; senha: string } | null>(null)
+  const adicionar = () => { setF(vazio()); setCriado(null); setMsg(null); setAbrir(true) }
 
   const carregar = () => supabase.from('profiles').select('id, full_name, email, active, team_permissions(*)').eq('role', 'equipe').order('full_name')
     .then(({ data }) => setLista((data as unknown as Membro[]) ?? []))
@@ -492,25 +501,13 @@ export function Equipe() {
   async function enviar(e: FormEvent) {
     e.preventDefault(); setMsg(null)
     try {
-      const manual = f.modo === 'manual'
-      if (manual && f.senha.length < 8) throw new Error('A senha precisa ter pelo menos 8 caracteres.')
-      await convidar({ role: 'equipe', full_name: f.full_name, email: f.email, perms: { ...f.perms, partner_specialty: f.partner_specialty }, ...(manual ? { senha: f.senha } : {}) })
-      setMsg({ t: 'ok', m: manual ? `Acesso criado para ${f.email}. Passe a senha à pessoa pessoalmente; ela já pode entrar.` : `Convite enviado para ${f.email}.` })
-      setF(vazio); setAbrir(false); carregar()
+      if (f.senha.length < 6) throw new Error('A senha precisa ter pelo menos 6 caracteres.')
+      await convidar({ role: 'equipe', full_name: f.full_name, email: f.email, perms: { ...f.perms, partner_specialty: f.partner_specialty }, senha: f.senha })
+      setCriado({ nome: f.full_name, email: f.email, senha: f.senha }); carregar()
     } catch (err) { setMsg({ t: 'erro', m: (err as Error).message }) }
   }
   async function alternar(m: Membro, k: string) {
     await supabase.from('team_permissions').upsert({ user_id: m.id, [k]: !m.team_permissions?.[k] }); carregar()
-  }
-  const [reenviando, setReenviando] = useState<string | null>(null)
-  async function reenviar(m: Membro) {
-    if (!m.email) return
-    setReenviando(m.id); setMsg(null)
-    try {
-      await convidar({ role: 'equipe', full_name: m.full_name ?? m.email, email: m.email, reenviar: true })
-      setMsg({ t: 'ok', m: `Convite reenviado para ${m.email}.` })
-    } catch (err) { setMsg({ t: 'erro', m: (err as Error).message }) }
-    setReenviando(null)
   }
   async function acesso(m: Membro) {
     await supabase.from('profiles').update({ active: !m.active }).eq('id', m.id); carregar()
@@ -519,20 +516,20 @@ export function Equipe() {
   return (
     <div className="flex flex-col gap-6">
       <Titulo sub="Cada pessoa vê apenas o que a função dela exige. Toda abertura de ficha fica registrada."
-        acao={<Botao onClick={() => setAbrir(true)}><Plus className="w-4 h-4" strokeWidth={1.8} />Adicionar pessoa</Botao>}>Equipe e acessos</Titulo>
+        acao={<Botao onClick={adicionar}><Plus className="w-4 h-4" strokeWidth={1.8} />Adicionar pessoa</Botao>}>Equipe e acessos</Titulo>
       {msg && <Aviso tipo={msg.t}>{msg.m}</Aviso>}
 
       {lista && lista.length === 0 && (
         <div className="grid lg:grid-cols-[320px_1fr] gap-x-10 gap-y-4">
           <div>
             <h2 className="titulo-bloco flex items-center gap-2.5"><Icone tema="pessoas" fundo tamanho={36} />Quem pode fazer o quê</h2>
-            <p className="text-corpo text-apoio mt-1">Você escolhe as permissões de cada pessoa ao convidar e pode mudar depois.</p>
+            <p className="text-corpo text-apoio mt-1">Você escolhe as permissões de cada pessoa ao cadastrar e pode mudar depois.</p>
           </div>
           <div className="painel-tom p-4 flex flex-col gap-1">
             {PERMS.map(([, r, d]) => (
               <div key={r} className="flex items-baseline justify-between gap-4 py-2"><span className="text-corpo">{r}</span><span className="text-meta text-apoio text-right">{d}</span></div>
             ))}
-            <div className="pt-3"><Vazio titulo="Nenhuma pessoa na equipe ainda" texto="Convide assistentes e parceiros." acao={<Botao tamanho="sm" variante="linha" onClick={() => setAbrir(true)}>Convidar</Botao>} /></div>
+            <div className="pt-3"><Vazio titulo="Nenhuma pessoa na equipe ainda" texto="Cadastre assistentes e parceiros." acao={<Botao tamanho="sm" variante="linha" onClick={adicionar}>Adicionar pessoa</Botao>} /></div>
           </div>
         </div>
       )}
@@ -559,27 +556,20 @@ export function Equipe() {
               </ul>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <button onClick={() => acesso(m)} className="text-corpo text-apoio hover:text-terracota">{m.active ? 'Suspender acesso' : 'Reativar acesso'}</button>
-                {m.active && m.email && <button onClick={() => reenviar(m)} disabled={reenviando === m.id} className="text-corpo text-cafe underline underline-offset-4 disabled:opacity-50">{reenviando === m.id ? 'Reenviando' : 'Reenviar convite'}</button>}
+                {m.active && m.email && <TrocarSenha role="equipe" nome={m.full_name ?? m.email} email={m.email} />}
               </div>
             </article>
           ))}
         </div>
       )}
 
-      <Folha aberto={abrir} titulo="Adicionar pessoa" sub={f.modo === 'manual' ? 'O acesso é criado na hora, sem e-mail.' : 'O convite chega por e-mail.'} onFechar={() => setAbrir(false)}>
+      <Folha aberto={abrir} titulo="Adicionar pessoa" sub="O acesso é criado na hora. Passe o e-mail e a senha à pessoa." onFechar={() => setAbrir(false)}>
+        {criado ? <AcessoPronto nome={criado.nome} email={criado.email} senha={criado.senha} onFechar={() => setAbrir(false)} /> : (
         <form onSubmit={enviar} className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Forma de cadastro">
-            {([['convite', 'Enviar convite'], ['manual', 'Cadastrar com senha']] as const).map(([k, r]) => (
-              <button key={k} type="button" role="radio" aria-checked={f.modo === k} onClick={() => setF({ ...f, modo: k })}
-                className={`min-h-[44px] rounded-lg border text-corpo ${f.modo === k ? 'bg-cafe text-creme border-cafe' : 'bg-folha border-borda hover:border-controle'}`}>{r}</button>
-            ))}
-          </div>
           <Campo id="e-nome" label="Nome" required value={f.full_name} onChange={e => setF({ ...f, full_name: e.target.value })} />
           <Campo id="e-email" label="E-mail" type="email" required value={f.email} onChange={e => setF({ ...f, email: e.target.value })} />
-          {f.modo === 'manual' && (<>
-            <Campo id="e-senha" label="Senha inicial" type="text" autoComplete="new-password" minLength={8} required value={f.senha} onChange={e => setF({ ...f, senha: e.target.value })} />
-            <p className="text-meta text-apoio -mt-2">Mínimo de 8 caracteres. A pessoa entra com este e-mail e esta senha e pode trocar depois em "Esqueci a senha".</p>
-          </>)}
+          <Campo id="e-senha" label="Senha de acesso" type="text" autoComplete="off" minLength={6} required value={f.senha} onChange={e => setF({ ...f, senha: e.target.value })}
+            dica="Já vem uma sugestão. Pode trocar por outra com pelo menos 6 caracteres." />
           <fieldset className="flex flex-col gap-2 mt-1">
             <legend className="text-corpo font-medium mb-2">O que pode fazer</legend>
             {PERMS.map(([k, r, d]) => (
@@ -591,8 +581,8 @@ export function Equipe() {
           </fieldset>
           {f.perms.is_partner && <Campo id="e-esp" label="Especialidade" placeholder="Ex.: nutricionista" value={f.partner_specialty} onChange={e => setF({ ...f, partner_specialty: e.target.value })} />}
           {msg?.t === 'erro' && <Aviso tipo="erro">{msg.m}</Aviso>}
-          <Botao type="submit" className="w-full mt-2">{f.modo === 'manual' ? <><Plus className="w-4 h-4" strokeWidth={1.8} />Criar acesso</> : <><Send className="w-4 h-4" strokeWidth={1.8} />Enviar convite</>}</Botao>
-        </form>
+          <Botao type="submit" className="w-full mt-2"><Plus className="w-4 h-4" strokeWidth={1.8} />Criar acesso</Botao>
+        </form>)}
       </Folha>
     </div>
   )
