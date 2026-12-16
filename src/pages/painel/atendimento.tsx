@@ -174,17 +174,25 @@ function Evolucao({ pid }: { pid: string }) {
 function Condutas({ pid }: { pid: string }) {
   const { session } = useAuth()
   const [lista, setLista] = useState<Conduta[]>([])
-  const [novo, setNovo] = useState<{ kind: 'medicacao' | 'plano'; title: string; detail: string } | null>(null)
+  type Linha = { title: string; detail: string }
+  const [novo, setNovo] = useState<{ kind: 'medicacao' | 'plano'; itens: Linha[] } | null>(null)
+  const [salvando, setSalvando] = useState(false)
+  const validos = (novo?.itens ?? []).filter(i => i.title.trim())
+  const mudar = (k: number, campo: keyof Linha, v: string) => novo && setNovo({ ...novo, itens: novo.itens.map((i, j) => j === k ? { ...i, [campo]: v } : i) })
   const [historico, setHistorico] = useState(false)
 
   const carregar = () => supabase.from('conducts').select('*').eq('patient_id', pid).order('started_at', { ascending: false })
     .then(({ data }) => setLista((data as Conduta[]) ?? []))
   useEffect(() => { carregar() }, [pid])
 
+  // Salva todas as linhas preenchidas de uma vez (várias medicações num só envio)
   async function salvar() {
-    if (!novo?.title.trim()) return
-    await supabase.from('conducts').insert({ patient_id: pid, kind: novo.kind, title: novo.title.trim(), detail: novo.detail.trim() || null, created_by: session?.user.id })
-    setNovo(null); carregar()
+    if (!novo || !validos.length || salvando) return
+    setSalvando(true)
+    await supabase.from('conducts').insert(validos.map(i => ({
+      patient_id: pid, kind: novo.kind, title: i.title.trim(), detail: i.detail.trim() || null, created_by: session?.user.id,
+    })))
+    setSalvando(false); setNovo(null); carregar()
   }
   async function encerrar(c: Conduta) {
     await supabase.from('conducts').update({ active: false, ended_at: new Date().toISOString().slice(0, 10) }).eq('id', c.id)
@@ -226,21 +234,37 @@ function Condutas({ pid }: { pid: string }) {
                 ))}
               </ul>
               {novo?.kind === k ? (
-                <div className="flex flex-col gap-2">
-                  <label className="sr-only" htmlFor={`cd-${k}`}>Nome</label>
-                  <input id={`cd-${k}`} autoFocus value={novo.title} onChange={e => setNovo({ ...novo, title: e.target.value })}
-                    placeholder={k === 'medicacao' ? 'Ex.: Estradiol gel 0,75 mg' : 'Ex.: Caminhar 30 min, 5x por semana'} className={`${campo} min-h-[44px]`} />
-                  <label className="sr-only" htmlFor={`cdd-${k}`}>Posologia ou detalhe</label>
-                  <input id={`cdd-${k}`} value={novo.detail} onChange={e => setNovo({ ...novo, detail: e.target.value })}
-                    placeholder={k === 'medicacao' ? 'Posologia' : 'Detalhe'} className={`${campo} min-h-[44px]`}
-                    onKeyDown={e => e.key === 'Enter' && salvar()} />
+                <div className="flex flex-col gap-3">
+                  {novo.itens.map((it, n) => (
+                    <div key={n} className={`flex gap-2 ${n ? 'pt-3 border-t border-regra' : ''}`}>
+                      <div className="flex-1 min-w-0 flex flex-col gap-2">
+                        <label className="sr-only" htmlFor={`cd-${k}-${n}`}>Nome</label>
+                        <input id={`cd-${k}-${n}`} autoFocus={n === novo.itens.length - 1} value={it.title} onChange={e => mudar(n, 'title', e.target.value)}
+                          placeholder={k === 'medicacao' ? 'Ex.: Estradiol gel 0,75 mg' : 'Ex.: Caminhar 30 min, 5x por semana'} className={`${campo} min-h-[44px]`} />
+                        <label className="sr-only" htmlFor={`cdd-${k}-${n}`}>Posologia ou detalhe</label>
+                        <input id={`cdd-${k}-${n}`} value={it.detail} onChange={e => mudar(n, 'detail', e.target.value)}
+                          placeholder={k === 'medicacao' ? 'Posologia' : 'Detalhe'} className={`${campo} min-h-[44px]`}
+                          onKeyDown={e => e.key === 'Enter' && salvar()} />
+                      </div>
+                      {novo.itens.length > 1 && (
+                        <button onClick={() => setNovo({ ...novo, itens: novo.itens.filter((_, j) => j !== n) })} aria-label="Remover esta linha"
+                          className="w-10 shrink-0 self-start min-h-[44px] grid place-items-center rounded text-apoio hover:text-terracota hover:bg-ativo"><X className="w-4 h-4" /></button>
+                      )}
+                    </div>
+                  ))}
+                  <button onClick={() => setNovo({ ...novo, itens: [...novo.itens, { title: '', detail: '' }] })}
+                    className="self-start inline-flex items-center gap-1.5 text-corpo text-cafe hover:underline">
+                    <Plus className="w-4 h-4" />{k === 'medicacao' ? 'Adicionar outro medicamento' : 'Adicionar outro combinado'}
+                  </button>
                   <div className="flex gap-2">
-                    <Botao onClick={salvar} disabled={!novo.title.trim()} className="min-h-[42px] px-5">Adicionar</Botao>
+                    <Botao onClick={salvar} disabled={!validos.length || salvando} className="min-h-[42px] px-5">
+                      {salvando ? 'Salvando' : validos.length > 1 ? `Salvar ${validos.length}` : 'Salvar'}
+                    </Botao>
                     <Botao variante="texto" onClick={() => setNovo(null)}>Cancelar</Botao>
                   </div>
                 </div>
               ) : (
-                <button onClick={() => setNovo({ kind: k, title: '', detail: '' })} className="self-start inline-flex items-center gap-1.5 text-corpo text-cafe hover:underline">
+                <button onClick={() => setNovo({ kind: k, itens: [{ title: '', detail: '' }] })} className="self-start inline-flex items-center gap-1.5 text-corpo text-cafe hover:underline">
                   <Plus className="w-4 h-4" />{k === 'medicacao' ? 'Adicionar medicação' : 'Adicionar combinado'}
                 </button>
               )}
