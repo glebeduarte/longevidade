@@ -38,13 +38,28 @@ function SeloValidade({ r, grande }: { r: Receita; grande?: boolean }) {
   return <span className={`inline-flex items-center rounded-full px-3 ${grande ? 'py-1.5 text-[15px]' : 'py-0.5 text-meta'} font-medium ${cls}`}>{txt}</span>
 }
 
-/** Na ficha (equipe): enviar o PDF, conferir o que foi lido e salvar como conduta. */
+type Rascunho = { chave: string; arquivo: File; d: DadosReceita & { valida_ate: string; orientacoes: string }; aviso: string }
+
+/** Lê um PDF da Memed. Se não der para ler, devolve o formulário em branco para preencher à mão. */
+async function lerArquivo(f: File): Promise<Rascunho> {
+  const chave = crypto.randomUUID()
+  try {
+    const lido = lerMemed(await textoDoPdf(f))
+    return { chave, arquivo: f, d: { ...lido, valida_ate: somarDias(lido.emitida_em, diasDeValidade(lido.tipo, lido.itens)), orientacoes: '' },
+      aviso: lido.itens.length ? '' : 'Não encontrei os medicamentos no PDF. Preencha abaixo.' }
+  } catch {
+    const hoje = new Date().toLocaleDateString('sv-SE')
+    return { chave, arquivo: f, d: { numero: '', emitida_em: hoje, tipo: 'simples', uso_continuo: false, token: '', codigo: '', paciente_nome: '', itens: [], valida_ate: somarDias(hoje, 180), orientacoes: '' },
+      aviso: 'Não consegui ler este PDF. Preencha os dados abaixo.' }
+  }
+}
+
+/** Na ficha (equipe): enviar um ou vários PDFs, conferir o que foi lido e salvar tudo como conduta. */
 export function ReceitasEquipe({ pid, aoMudar }: { pid: string; aoMudar: () => void }) {
   const { session } = useAuth()
   const [lista, setLista] = useState<Receita[]>([])
   const [nome, setNome] = useState('')
-  const [arquivo, setArquivo] = useState<File | null>(null)
-  const [d, setD] = useState<(DadosReceita & { valida_ate: string; orientacoes: string }) | null>(null)
+  const [rascunhos, setRascunhos] = useState<Rascunho[]>([])
   const [fase, setFase] = useState<'lendo' | 'salvando' | null>(null)
   const [erro, setErro] = useState('')
   const entrada = useRef<HTMLInputElement>(null)
@@ -56,46 +71,52 @@ export function ReceitasEquipe({ pid, aoMudar }: { pid: string; aoMudar: () => v
     supabase.from('patients').select('full_name').eq('id', pid).maybeSingle().then(({ data }) => setNome(data?.full_name ?? ''))
   }, [pid])
 
-  async function escolher(f: File | undefined) {
-    if (!f) return
+  async function escolher(arquivos: File[]) {
+    if (!arquivos.length) return
     setErro('')
-    if (f.type !== 'application/pdf') return setErro('Envie o PDF da receita.')
-    setArquivo(f); setFase('lendo')
-    try {
-      const lido = lerMemed(await textoDoPdf(f))
-      setD({ ...lido, valida_ate: somarDias(lido.emitida_em, diasDeValidade(lido.tipo, lido.itens)), orientacoes: '' })
-      if (!lido.itens.length) setErro('Não encontrei os medicamentos no PDF. Preencha abaixo.')
-    } catch {
-      const hoje = new Date().toLocaleDateString('sv-SE')
-      setD({ numero: '', emitida_em: hoje, tipo: 'simples', uso_continuo: false, token: '', codigo: '', paciente_nome: '', itens: [], valida_ate: somarDias(hoje, 180), orientacoes: '' })
-      setErro('Não consegui ler este PDF. Preencha os dados abaixo.')
-    }
+    const pdfs = arquivos.filter(f => f.type === 'application/pdf')
+    if (!pdfs.length) return setErro('Envie o PDF da receita.')
+    setFase('lendo')
+    const lidos = await Promise.all(pdfs.map(lerArquivo))
+    setRascunhos(r => [...r, ...lidos])
+    if (pdfs.length < arquivos.length) setErro(`${arquivos.length - pdfs.length} arquivo(s) não eram PDF e ficaram de fora.`)
     setFase(null)
   }
 
-  function mudarTipo(tipo: TipoReceita) {
-    if (!d) return
-    setD({ ...d, tipo, valida_ate: somarDias(d.emitida_em, diasDeValidade(tipo, d.itens)) })
-  }
-  const item = (i: number, k: keyof ItemReceita, v: string) => d && setD({ ...d, itens: d.itens.map((x, j) => j === i ? { ...x, [k]: v } : x) })
+  const mudar = (chave: string, d: Rascunho['d']) => setRascunhos(rs => rs.map(r => r.chave === chave ? { ...r, d } : r))
+  const tirar = (chave: string) => setRascunhos(rs => rs.filter(r => r.chave !== chave))
 
-  async function salvar() {
-    if (!d || !arquivo) return
+  async function salvarUma(r: Rascunho): Promise<string | null> {
+    const { d, arquivo } = r
     const itens = d.itens.filter(i => i.nome.trim())
-    if (!itens.length) return setErro('Inclua pelo menos um medicamento.')
-    setFase('salvando'); setErro('')
+    if (!itens.length) return `${arquivo.name}: inclua pelo menos um medicamento.`
     const caminho = `${pid}/${crypto.randomUUID()}.pdf`
     const up = await supabase.storage.from('receitas').upload(caminho, arquivo, { contentType: 'application/pdf' })
-    if (up.error) { setFase(null); return setErro('Não foi possível enviar o arquivo.') }
+    if (up.error) return `${arquivo.name}: não foi possível enviar o arquivo.`
     const { data: rx, error } = await supabase.from('prescriptions').insert({
       patient_id: pid, file_path: caminho, numero: d.numero || null, tipo: d.tipo, emitida_em: d.emitida_em, valida_ate: d.valida_ate,
       uso_continuo: d.uso_continuo, token: d.token || null, codigo: d.codigo || null, itens, orientacoes: d.orientacoes.trim() || null, created_by: session?.user.id,
     }).select('id').single()
-    if (error || !rx) { setFase(null); return setErro('Não foi possível salvar a receita.') }
+    if (error || !rx) return `${arquivo.name}: não foi possível salvar a receita.`
     await supabase.from('conducts').insert(itens.map(i => ({
       patient_id: pid, kind: 'medicacao', title: i.nome, detail: i.posologia || null, started_at: d.emitida_em, prescription_id: rx.id, created_by: session?.user.id,
     })))
-    setD(null); setArquivo(null); setFase(null); carregar(); aoMudar()
+    return null
+  }
+
+  async function salvar() {
+    const semItem = rascunhos.find(r => !r.d.itens.some(i => i.nome.trim()))
+    if (semItem) return setErro(`${semItem.arquivo.name}: inclua pelo menos um medicamento.`)
+    setFase('salvando'); setErro('')
+    const falhas: string[] = []
+    const restantes: Rascunho[] = []
+    for (const r of rascunhos) {
+      const e = await salvarUma(r)
+      if (e) { falhas.push(e); restantes.push(r) }
+    }
+    setRascunhos(restantes); setFase(null)
+    if (falhas.length) setErro(falhas.join(' '))
+    carregar(); aoMudar()
   }
 
   async function arquivar(r: Receita) {
@@ -103,26 +124,21 @@ export function ReceitasEquipe({ pid, aoMudar }: { pid: string; aoMudar: () => v
     carregar()
   }
 
-  const primeiro = (s: string) => s.trim().split(/\s+/)[0]?.toLowerCase() ?? ''
-  const nomeDiferente = d?.paciente_nome && nome && primeiro(d.paciente_nome) !== primeiro(nome)
+  const editando = rascunhos.length > 0
 
   return (
     <div className="px-5 pb-5 pt-4 border-t border-borda flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <p className="rotulo">Receitas</p>
-        {!d && (
-          <>
-            <input ref={entrada} type="file" accept="application/pdf" className="sr-only" id={`rx-${pid}`} onChange={e => { escolher(e.target.files?.[0]); e.target.value = '' }} />
-            <Botao variante="linha" tamanho="sm" onClick={() => entrada.current?.click()} disabled={fase === 'lendo'}>
-              <Upload className="w-4 h-4" />{fase === 'lendo' ? 'Lendo o PDF' : 'Enviar receita (PDF)'}
-            </Botao>
-          </>
-        )}
+        <input ref={entrada} type="file" accept="application/pdf" multiple className="sr-only" id={`rx-${pid}`} onChange={e => { escolher([...(e.target.files ?? [])]); e.target.value = '' }} />
+        <Botao variante="linha" tamanho="sm" onClick={() => entrada.current?.click()} disabled={fase !== null}>
+          <Upload className="w-4 h-4" />{fase === 'lendo' ? 'Lendo os PDFs' : editando ? 'Adicionar mais PDFs' : 'Enviar receitas (PDF)'}
+        </Botao>
       </div>
 
-      {!d && lista.length === 0 && <p className="text-corpo text-apoio">Envie o PDF da Memed. Os medicamentos entram nas condutas e a paciente vê como usar e baixa a receita enquanto ela for válida.</p>}
+      {!editando && lista.length === 0 && <p className="text-corpo text-apoio">Envie os PDFs da Memed, um ou vários de uma vez. Os medicamentos entram nas condutas e a paciente vê como usar e baixa a receita enquanto ela for válida.</p>}
 
-      {!d && lista.map(r => (
+      {!editando && lista.map(r => (
         <div key={r.id} className="painel-tom p-3.5 flex flex-col gap-2">
           <div className="flex items-center gap-2 flex-wrap">
             <FileText className="w-4 h-4 text-apoio" />
@@ -138,16 +154,37 @@ export function ReceitasEquipe({ pid, aoMudar }: { pid: string; aoMudar: () => v
         </div>
       ))}
 
-      {d && (
+      {editando && (<>
+        <p className="text-meta text-apoio">{rascunhos.length > 1 ? `${rascunhos.length} receitas para conferir.` : 'Confira o que foi lido do PDF.'} Ajuste o que precisar e salve tudo de uma vez.</p>
+        {rascunhos.map(r => <FormReceita key={r.chave} r={r} nome={nome} aoMudar={d => mudar(r.chave, d)} aoTirar={() => tirar(r.chave)} />)}
+        {erro && <Aviso tipo="erro">{erro}</Aviso>}
+        <div className="flex flex-wrap gap-2">
+          <Botao onClick={salvar} disabled={fase !== null}>{fase === 'salvando' ? 'Salvando' : rascunhos.length > 1 ? `Salvar ${rascunhos.length} receitas e condutas` : 'Salvar receita e condutas'}</Botao>
+          <Botao variante="linha" onClick={() => { setRascunhos([]); setErro('') }} disabled={fase === 'salvando'}>Cancelar</Botao>
+        </div>
+      </>)}
+      {!editando && erro && <Aviso tipo="erro">{erro}</Aviso>}
+    </div>
+  )
+}
+
+/** Conferência de uma receita lida do PDF. */
+function FormReceita({ r, nome, aoMudar, aoTirar }: { r: Rascunho; nome: string; aoMudar: (d: Rascunho['d']) => void; aoTirar: () => void }) {
+  const { d, arquivo } = r
+  const setD = aoMudar
+  const mudarTipo = (tipo: TipoReceita) => setD({ ...d, tipo, valida_ate: somarDias(d.emitida_em, diasDeValidade(tipo, d.itens)) })
+  const item = (i: number, k: keyof ItemReceita, v: string) => setD({ ...d, itens: d.itens.map((x, j) => j === i ? { ...x, [k]: v } : x) })
+  const primeiro = (s: string) => s.trim().split(/\s+/)[0]?.toLowerCase() ?? ''
+  const nomeDiferente = d.paciente_nome && nome && primeiro(d.paciente_nome) !== primeiro(nome)
+  return (
         <div className="rounded-lg border border-controle bg-folha p-4 flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-apoio" />
-            <p className="text-corpo font-medium flex-1 truncate">{arquivo?.name}</p>
-            <button onClick={() => { setD(null); setArquivo(null); setErro('') }} aria-label="Cancelar" className="w-8 h-8 grid place-items-center rounded hover:bg-tom"><X className="w-4 h-4" /></button>
+            <p className="text-corpo font-medium flex-1 truncate">{arquivo.name}</p>
+            <button onClick={aoTirar} aria-label="Tirar esta receita" className="w-8 h-8 grid place-items-center rounded hover:bg-tom"><X className="w-4 h-4" /></button>
           </div>
-          <p className="text-meta text-apoio">Confira o que foi lido do PDF antes de salvar.</p>
+          {r.aviso && <Aviso>{r.aviso}</Aviso>}
           {nomeDiferente && <Aviso tipo="erro">A receita está em nome de {d.paciente_nome}, e esta ficha é de {nome}. Confira se é o arquivo certo.</Aviso>}
-
           {d.itens.map((i, k) => (
             <div key={k} className="painel-tom p-3 flex flex-col gap-2">
               <div className="flex gap-2">
@@ -188,12 +225,7 @@ export function ReceitasEquipe({ pid, aoMudar }: { pid: string; aoMudar: () => v
           <label className="flex flex-col gap-1 text-meta text-apoio">Orientação extra para a paciente (opcional)
             <textarea rows={2} value={d.orientacoes} onChange={e => setD({ ...d, orientacoes: e.target.value })} className={`${campo} py-2`} placeholder="Ex.: guardar na geladeira, não congelar" />
           </label>
-          {erro && <Aviso tipo="erro">{erro}</Aviso>}
-          <Botao onClick={salvar} disabled={fase === 'salvando'} className="self-start">{fase === 'salvando' ? 'Salvando' : 'Salvar receita e condutas'}</Botao>
         </div>
-      )}
-      {!d && erro && <Aviso tipo="erro">{erro}</Aviso>}
-    </div>
   )
 }
 
