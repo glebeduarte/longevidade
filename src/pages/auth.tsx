@@ -3,7 +3,7 @@ import { SENHA_PADRAO } from '../lib/senha'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
-import { Aviso, Botao, Campo, Marca, Titulo } from '../components/ui'
+import { Aviso, Borboleta, Botao, Campo, Marca, Titulo } from '../components/ui'
 
 function Moldura({ children }: { children: ReactNode }) {
   return (
@@ -34,22 +34,25 @@ export function destino(role?: string) {
 }
 
 export function Entrar() {
-  const { session, profile } = useAuth()
-  const nav = useNavigate()
+  const { session, profile, loading, refresh } = useAuth()
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState('')
   const [carregando, setCarregando] = useState(false)
 
-  if (session && profile) return <Navigate to={destino(profile.role)} replace />
+  // Quem abre pelo ícone do celular já logado não vê o formulário piscar
+  if (loading) return <main className="min-h-screen grid place-items-center"><Borboleta className="w-10 h-7 text-cobre animate-pulse" /></main>
+  // Com login feito, vai sempre para a área interna (app ou painel), nunca para o site público
+  if (session && profile?.active) return <Navigate to={destino(profile.role)} replace />
+  const semAcesso = !!session && !carregando
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
     setErro(''); setCarregando(true)
     const { error } = await supabase.auth.signInWithPassword({ email, password: senha })
-    setCarregando(false)
     if (error) setErro('E-mail ou senha não conferem. Confira e tente de novo.')
-    else nav('/', { replace: true })
+    else await refresh() // com o perfil carregado, o redirecionamento acima leva para a área interna
+    setCarregando(false)
   }
 
   return (
@@ -58,7 +61,7 @@ export function Entrar() {
       <form onSubmit={enviar} className="flex flex-col gap-6">
         <Campo id="email" label="E-mail" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
         <Campo id="senha" label="Senha" type="password" autoComplete="current-password" required value={senha} onChange={e => setSenha(e.target.value)} />
-        {erro && <Aviso tipo="erro">{erro}</Aviso>}
+        {erro ? <Aviso tipo="erro">{erro}</Aviso> : semAcesso && <Aviso tipo="erro">Não conseguimos abrir o seu acesso. Tente de novo ou fale com a equipe da Dra. Bartira.</Aviso>}
         <Botao type="submit" disabled={carregando}>{carregando ? 'Entrando' : 'Entrar'}</Botao>
       </form>
       <div className="flex items-center justify-between border-t border-borda pt-5">
