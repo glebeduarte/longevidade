@@ -634,7 +634,7 @@ export function Equipe() {
       )}
 
       <Folha aberto={abrir} titulo="Adicionar pessoa" sub={`O acesso é criado na hora com a senha padrão ${SENHA_PADRAO}. No primeiro acesso a pessoa cria a própria senha.`} onFechar={() => setAbrir(false)}>
-        {criado ? <AcessoPronto nome={criado.nome} email={criado.email} senha={criado.senha} onFechar={() => setAbrir(false)} /> : (
+        {criado ? <AcessoPronto nome={criado.nome} email={criado.email} senha={criado.senha} role="equipe" onFechar={() => setAbrir(false)} /> : (
         <form onSubmit={enviar} className="flex flex-col gap-4">
           <Campo id="e-nome" label="Nome" required value={f.full_name} onChange={e => setF({ ...f, full_name: e.target.value })} />
           <Campo id="e-email" label="E-mail" type="email" required value={f.email} onChange={e => setF({ ...f, email: e.target.value })} />

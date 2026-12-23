@@ -7,23 +7,49 @@ import { SENHA_PADRAO } from '../../lib/senha'
 import { convidar } from './painel'
 export { SENHA_PADRAO }
 
-export function mensagemAcesso(nome: string, email: string, senha: string) {
+const SITE = 'https://bartirareboucas.com.br'
+
+/** Mensagem de WhatsApp com o acesso. A da paciente ensina também a salvar o app no celular. */
+export function mensagemAcesso(nome: string, email: string, senha: string, role: 'paciente' | 'equipe' = 'paciente') {
   const primeiro = nome.trim().split(' ')[0]
-  return [
-    `Olá, ${primeiro}! Seu acesso ao app da Dra. Bartira Rebouças está pronto.`,
+  if (role === 'equipe') return [
+    `Olá, ${primeiro}! Seu acesso ao painel da Dra. Bartira Rebouças está pronto.`,
     '',
-    `Entre em: ${location.origin}/entrar`,
+    `Entre em: ${SITE}/entrar`,
     `E-mail: ${email.trim().toLowerCase()}`,
     `Senha provisória: ${senha}`,
     '',
-    'No primeiro acesso o app pede para você criar a sua própria senha.',
+    'No primeiro acesso o sistema pede para você criar a sua própria senha.',
+  ].join('\n')
+  return [
+    `Olá, ${primeiro}! O seu acesso ao app da Dra. Bartira Rebouças está pronto.`,
+    '',
+    'Por ele você acompanha o seu plano de cuidado, responde aos check-ins e questionários e vê a sua evolução.',
+    '',
+    '*1. Entre no app*',
+    `${SITE}/entrar`,
+    `E-mail: ${email.trim().toLowerCase()}`,
+    `Senha provisória: ${senha}`,
+    '',
+    '*2. Crie a sua senha*',
+    'No primeiro acesso, o app pede uma senha nova, com pelo menos 6 caracteres. É ela que você vai usar daqui em diante.',
+    '',
+    '*3. Salve o app no celular*',
+    'Depois de entrar, siga o passo do seu aparelho:',
+    '',
+    '*iPhone (Safari):* toque em Compartilhar e depois em _Adicionar à Tela de Início_.',
+    '*Android (Chrome):* toque nos três pontos, no alto da tela, e depois em _Adicionar à tela inicial_ ou _Instalar app_.',
+    '',
+    'O ícone aparece junto dos seus outros aplicativos. No iPhone, ele pode pedir o e-mail e a senha mais uma vez na primeira abertura.',
+    '',
+    'Se tiver dificuldade para entrar, responda a esta mensagem.',
   ].join('\n')
 }
 
 /** Mostra o e-mail e a senha recém-criados, com botão para copiar a mensagem pronta. */
-export function AcessoPronto({ nome, email, senha, telefone, onFechar }: { nome: string; email: string; senha: string; telefone?: string | null; onFechar?: () => void }) {
+export function AcessoPronto({ nome, email, senha, telefone, role = 'paciente', onFechar }: { role?: 'paciente' | 'equipe'; nome: string; email: string; senha: string; telefone?: string | null; onFechar?: () => void }) {
   const [copiado, setCopiado] = useState(false)
-  const texto = mensagemAcesso(nome, email, senha)
+  const texto = mensagemAcesso(nome, email, senha, role)
   const tel = (telefone ?? '').replace(/\D/g, '')
   const zap = tel.length >= 10 ? `https://wa.me/${tel.length <= 11 ? '55' + tel : tel}?text=${encodeURIComponent(texto)}` : null
   async function copiar() {
@@ -62,7 +88,7 @@ export function TrocarSenha({ role, nome, email, telefone, rotulo = 'Nova senha'
   if (!aberto) return <Botao tamanho="sm" variante="linha" onClick={abrir}><KeyRound className="w-4 h-4" strokeWidth={1.8} />{rotulo}</Botao>
   return (
     <div className="w-full cartao p-4 flex flex-col gap-3">
-      {feito ? <AcessoPronto nome={nome} email={email} senha={SENHA_PADRAO} telefone={telefone} onFechar={() => setAberto(false)} /> : <>
+      {feito ? <AcessoPronto role={role} nome={nome} email={email} senha={SENHA_PADRAO} telefone={telefone} onFechar={() => setAberto(false)} /> : <>
         <p className="text-corpo">A senha de {nome.trim().split(' ')[0]} volta a ser a senha padrão (<span className="font-medium">{SENHA_PADRAO}</span>). A senha atual deixa de valer e, no próximo acesso, o sistema pede uma nova.</p>
         {erro && <Aviso tipo="erro">{erro}</Aviso>}
         <div className="flex gap-2">
