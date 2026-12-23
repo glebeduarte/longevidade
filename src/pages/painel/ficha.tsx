@@ -15,6 +15,7 @@ import { AbaPrograma } from './programa'
 import { SEL_MATRICULA, STATUS_MATRICULA, modulos, type Matricula } from '../../lib/programa'
 import { AbaRiscos } from './riscos'
 import { TrocarSenha } from './acesso'
+import { voltarParaLista } from './condicoes'
 import { VerResposta } from './resposta'
 
 type Paciente = { id: string; full_name: string; email: string; phone: string | null; birth_date: string | null; location: string | null; status: string; user_id: string | null }
@@ -66,7 +67,7 @@ export function FichaPaciente() {
   return (
     <div className="flex flex-col gap-5">
       <nav aria-label="Caminho" className="text-corpo text-apoio flex items-center gap-1.5">
-        <Link to="/painel/pacientes" className="hover:text-texto inline-flex items-center gap-1"><ArrowLeft className="w-4 h-4" strokeWidth={1.6} />Pacientes</Link>
+        <Link to={voltarParaLista()} className="hover:text-texto inline-flex items-center gap-1"><ArrowLeft className="w-4 h-4" strokeWidth={1.6} />Pacientes</Link>
       </nav>
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <Iniciais nome={p.full_name} className="w-12 h-12 text-[16px]" />

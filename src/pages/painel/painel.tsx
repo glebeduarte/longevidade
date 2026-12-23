@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { ChevronRight, Plus, Search, X } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { ChevronDown, ChevronRight, Plus, Search, X } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { Icone, degrade, temaDoDominio, type Tema } from '../../components/icones'
 import { can, useAuth } from '../../auth/AuthProvider'
@@ -8,7 +8,8 @@ import { Aviso, Botao, Campo, Iniciais, Selecao, Selo, Titulo, Vazio } from '../
 import { dataBR } from '../../lib/faixas'
 import { idadeEm } from '../../lib/clinica'
 import { Sugestoes } from './obesidade'
-import { SEL_MATRICULA, STATUS_MATRICULA, modulos, nomePrograma, textoFase, type Checkin, type Encontro, type Matricula } from '../../lib/programa'
+import { SEL_MATRICULA, STATUS_MATRICULA, hojeISO, modulos, nomePrograma, textoFase, type Checkin, type Encontro, type Matricula } from '../../lib/programa'
+import { DEFS, GRUPOS, PENDENCIAS, buscarCondicoes, guardarFiltros, type Condicao } from './condicoes'
 import { AcessoPronto, SENHA_PADRAO, TrocarSenha } from './acesso'
 
 export async function convidar(body: Record<string, unknown>) {
@@ -81,7 +82,7 @@ export function Hoje() {
       .then(({ data }) => setAlertas(((data as unknown as Alerta[]) ?? []).sort((a, b) => PESO[a.priority] - PESO[b.priority] || (a.due_at ?? '').localeCompare(b.due_at ?? ''))))
     supabase.from('health_maps').select('id, started_at, patient_id, patients(full_name)').eq('status', 'em_andamento').order('started_at')
       .then(({ data }) => setMapas((data as unknown as MapaAberto[]) ?? []))
-    supabase.from('questionnaire_assignments').select('id, created_at, patient_id, patients(full_name), questionnaires(name)').eq('status', 'pendente').order('created_at')
+    supabase.from('questionnaire_assignments').select('id, created_at, patient_id, patients(full_name), questionnaires(name)').eq('status', 'pendente').lte('available_from', hojeISO()).order('created_at')
       .then(({ data }) => setEnvios((data as unknown as Envio[]) ?? []))
     supabase.from('questionnaire_responses').select('id, submitted_at, patient_id, band_label, band_level, patients(full_name), questionnaires(name, domain)').order('submitted_at', { ascending: false }).limit(8)
       .then(({ data }) => setRespostas((data as unknown as (RespostaR & QDominio)[]) ?? []))
@@ -132,8 +133,8 @@ export function Hoje() {
       <section aria-label="Resumo do dia" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Destaque tema="alerta" valor={alertas.length} rotulo="Alertas para avaliar" nota="Resposta no mesmo dia" to="#avaliar" urgente />
         <Destaque tema="checkin" valor={fila.length} rotulo="Check-ins na fila" nota="Prazo de 3 dias úteis" to="/painel/checkins" />
-        <Destaque tema="mapa" valor={mapas.length} rotulo="Mapas para revisar" nota="Antes de entregar" to={mapas[0] ? `/painel/pacientes/${mapas[0].patient_id}?aba=mapa` : '/painel/pacientes'} />
-        <Destaque tema="questionario" valor={envios.length} rotulo="Questionários sem resposta" nota={plural(new Set(envios.map(e => e.patient_id)).size, 'paciente', 'pacientes')} to="/painel/pacientes" />
+        <Destaque tema="mapa" valor={mapas.length} rotulo="Mapas para revisar" nota="Antes de entregar" to="/painel/pacientes?sit=todas&filtro=mapa" />
+        <Destaque tema="questionario" valor={envios.length} rotulo="Questionários sem resposta" nota={plural(new Set(envios.map(e => e.patient_id)).size, 'paciente', 'pacientes')} to="/painel/pacientes?sit=todas&filtro=quest" />
       </section>
 
       {alertas.length > 0 && (
@@ -291,17 +292,28 @@ export function Folha({ aberto, titulo, sub, onFechar, children, larga = false }
   )
 }
 
-type Paciente = { id: string; full_name: string; email: string; birth_date: string | null; location: string | null; status: string; user_id: string | null; created_at: string }
+type Paciente = { id: string; full_name: string; email: string; phone: string | null; birth_date: string | null; location: string | null; status: string; user_id: string | null; created_at: string }
 
 const faseRotulo = (m?: Matricula) => m && m.status === 'ativa' ? textoFase(m, true) : null
 
 export function Pacientes() {
   const [lista, setLista] = useState<Paciente[] | null>(null)
   const [mapas, setMapas] = useState<Record<string, string>>({})
-  const [busca, setBusca] = useState('')
-  const [filtro, setFiltro] = useState<'ativas' | 'convite' | 'encerradas'>('ativas')
+  const { profile, perms } = useAuth()
   const [mats, setMats] = useState<Record<string, Matricula>>({})
-  const [prog, setProg] = useState('')
+  const [cond, setCond] = useState<Map<string, Set<Condicao>> | null>(null)
+  const [falhou, setFalhou] = useState(false)
+  // Os filtros ficam no endereço: voltar da ficha mantém a mesma lista
+  const [q, setQ] = useSearchParams()
+  const mudar = (k: string, v: string) => { const n = new URLSearchParams(window.location.search); if (v) n.set(k, v); else n.delete(k); setQ(n, { replace: true }) }
+  const busca = q.get('busca') ?? '', prog = q.get('prog') ?? '', faixa = q.get('idade') ?? '', ordem = q.get('ordem') ?? ''
+  const filtro = (['todas', 'encerradas'].includes(q.get('sit') ?? '') ? q.get('sit') : 'ativas') as 'ativas' | 'todas' | 'encerradas'
+  const chaves = q.get('filtro') ?? ''
+  const ligados = useMemo(() => chaves.split(',').filter(k => k in DEFS) as Condicao[], [chaves])
+  const alternar = (k: Condicao) => mudar('filtro', (ligados.includes(k) ? ligados.filter(x => x !== k) : [...ligados, k]).join(','))
+  const [mais, setMais] = useState(() => ligados.some(k => !GRUPOS[0].itens.some(i => i.k === k)))
+  const temFiltro = !!(busca || prog || faixa || ligados.length)
+  useEffect(() => guardarFiltros(q.toString()), [q])
   const [abrir, setAbrir] = useState(false)
   const vazio = () => ({ full_name: '', email: '', phone: '', birth_date: '', location: 'equilibre' })
   const [f, setF] = useState(vazio)
@@ -310,22 +322,29 @@ export function Pacientes() {
   const [criado, setCriado] = useState<{ nome: string; email: string; senha: string; telefone: string } | null>(null)
   const novaPaciente = () => { setF(vazio()); setCriado(null); setMsg(null); setAbrir(true) }
 
-  const carregar = () => {
-    supabase.from('patients').select('id, full_name, email, birth_date, location, status, user_id, created_at').order('full_name').then(({ data }) => setLista(data ?? []))
-    supabase.from('enrollments').select(SEL_MATRICULA).order('created_at').then(({ data }) =>
-      setMats(Object.fromEntries(((data as Matricula[]) ?? []).map(m => [m.patient_id, m]))))
+  const carregar = async () => {
     supabase.from('health_maps').select('patient_id, status, started_at').order('started_at').then(({ data }) =>
       setMapas(Object.fromEntries((data ?? []).map(m => [m.patient_id, m.status]))))
+    const [{ data: ps }, { data: es }] = await Promise.all([
+      supabase.from('patients').select('id, full_name, email, phone, birth_date, location, status, user_id, created_at').order('full_name'),
+      supabase.from('enrollments').select(SEL_MATRICULA).order('created_at'),
+    ])
+    const porId = Object.fromEntries(((es as Matricula[]) ?? []).map(m => [m.patient_id, m]))
+    setLista(ps ?? []); setMats(porId)
+    const c = await buscarCondicoes(ps ?? [], porId)
+    setCond(c.mapa); setFalhou(c.falhou)
   }
   useEffect(() => { carregar() }, [])
 
   const contagem = {
     ativas: lista?.filter(p => p.status === 'ativa').length ?? 0,
-    convite: lista?.filter(p => p.status === 'ativa' && !p.user_id).length ?? 0,
+    todas: lista?.length ?? 0,
     encerradas: lista?.filter(p => p.status === 'encerrada').length ?? 0,
   }
-  const filtrada = useMemo(() => (lista ?? [])
-    .filter(p => filtro === 'encerradas' ? p.status === 'encerrada' : filtro === 'convite' ? p.status === 'ativa' && !p.user_id : p.status === 'ativa')
+  // Base: situação, programa, idade e busca. As condições são contadas sobre ela.
+  const base = useMemo(() => (lista ?? [])
+    .filter(p => filtro === 'todas' || p.status === (filtro === 'encerradas' ? 'encerrada' : 'ativa'))
+    .filter(p => { if (!faixa) return true; const i = idadeEm(p.birth_date); return faixa === '-' ? i == null : i != null && i >= Number(faixa.split('-')[0]) && i <= Number(faixa.split('-')[1]) })
     .filter(p => {
       const m = mats[p.id]
       if (!prog) return true
@@ -333,7 +352,37 @@ export function Pacientes() {
       const [t, id, f] = prog.split('|')
       return t === 'l' ? m?.programs?.line_id === id : m?.program_id === id && (!f || faseRotulo(m) === f)
     })
-    .filter(p => `${p.full_name} ${p.email}`.toLowerCase().includes(busca.toLowerCase())), [lista, busca, filtro, prog, mats])
+    .filter(p => `${p.full_name} ${p.email}`.toLowerCase().includes(busca.toLowerCase())), [lista, busca, filtro, prog, faixa, mats])
+  const pendentes = (id: string) => PENDENCIAS.filter(k => cond?.get(id)?.has(k))
+  const filtrada = useMemo(() => {
+    const peso = (id: string) => PENDENCIAS.reduce((s, k, i) => s + (cond?.get(id)?.has(k) ? 2 ** (PENDENCIAS.length - i) : 0), 0)
+    const l = base.filter(p => ligados.every(k => cond?.get(p.id)?.has(k)))
+    if (ordem === 'pendencias') l.sort((a, b) => peso(b.id) - peso(a.id))
+    if (ordem === 'recentes') l.sort((a, b) => b.created_at.localeCompare(a.created_at))
+    if (ordem === 'inicio') l.sort((a, b) => (mats[b.id]?.start_date ?? '').localeCompare(mats[a.id]?.start_date ?? ''))
+    return l
+  }, [base, ligados, cond, ordem, mats])
+  const clinico = can(profile, perms, 'can_view_clinical')
+  const visivel = (k: Condicao) => !DEFS[k].clinico || clinico || (['alerta', 'ausencia'].includes(k) && can(profile, perms, 'can_answer_checkins'))
+  // Com filtro ligado, a ficha já abre na aba daquela condição
+  const destino = ligados.map(k => DEFS[k].aba).find(Boolean)
+  const ficha = (id: string) => `/painel/pacientes/${id}${destino ? `?aba=${destino}` : ''}`
+  const chip = (k: Condicao) => {
+    const n = cond ? base.filter(p => cond.get(p.id)?.has(k)).length : null
+    const on = ligados.includes(k)
+    return (
+      <button key={k} aria-pressed={on} title={DEFS[k].dica} disabled={n === 0 && !on} onClick={() => alternar(k)}
+        className={`h-9 px-3.5 rounded-full border text-corpo inline-flex items-center gap-2 transition-colors disabled:opacity-45 ${on ? 'bg-cafe border-cafe text-creme' : 'bg-folha border-borda enabled:hover:border-controle'}`}>
+        {DEFS[k].rotulo}<span className={`tabular-nums text-meta ${on ? 'text-areia' : DEFS[k].tom === 'risco' && n ? 'text-terracota font-medium' : 'text-apoio'}`}>{n ?? '·'}</span>
+      </button>
+    )
+  }
+  const seloPend = (id: string) => {
+    const l = pendentes(id)
+    if (!cond) return <span className="text-apoio/60">·</span>
+    if (!l.length) return <span className="text-meta text-apoio">Em dia</span>
+    return <span className="flex flex-wrap gap-1" title={l.map(k => DEFS[k].rotulo).join(', ')}>{l.slice(0, 2).map(k => <Selo key={k} tom={DEFS[k].tom}>{DEFS[k].curto}</Selo>)}{l.length > 2 && <span className="text-meta text-apoio self-center">+{l.length - 2}</span>}</span>
+  }
   const linhas = useMemo(() => {
     const m = new Map<string, { nome: string; planos: Map<string, string> }>()
     Object.values(mats).forEach(x => {
@@ -355,7 +404,7 @@ export function Pacientes() {
     setEnviando(false)
   }
 
-  const mapaSelo = (s?: string) => s === 'em_andamento' ? <Selo tom="alerta">Em andamento</Selo> : s === 'finalizado' ? <Selo tom="ok">Entregue</Selo> : <span className="text-apoio/60">·</span>
+  const mapaSelo = (s?: string) => s === 'em_andamento' ? <Selo tom="alerta">Para revisar</Selo> : s === 'finalizado' ? <Selo tom="ok">Entregue</Selo> : <span className="text-apoio/60">·</span>
 
   return (
     <div className="flex flex-col gap-6">
@@ -365,12 +414,12 @@ export function Pacientes() {
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="segmentado" role="tablist" aria-label="Filtrar pacientes">
-          {([['ativas', 'Ativas'], ['convite', 'Sem acesso'], ['encerradas', 'Encerradas']] as const).map(([k, r]) => (
-            <button key={k} role="tab" aria-selected={filtro === k} onClick={() => setFiltro(k)}>{r} <span className="tabular-nums text-apoio ml-0.5">{contagem[k]}</span></button>
+          {([['ativas', 'Ativas'], ['encerradas', 'Encerradas'], ['todas', 'Todas']] as const).map(([k, r]) => (
+            <button key={k} role="tab" aria-selected={filtro === k} onClick={() => mudar('sit', k === 'ativas' ? '' : k)}>{r} <span className="tabular-nums text-apoio ml-0.5">{contagem[k]}</span></button>
           ))}
         </div>
         <label className="sr-only" htmlFor="f-prog">Programa</label>
-        <select id="f-prog" value={prog} onChange={e => setProg(e.target.value)} className="campo w-auto">
+        <select id="f-prog" value={prog} onChange={e => mudar('prog', e.target.value)} className="campo w-auto">
           <option value="">Todos os programas</option>
           {linhas.map(([id, l]) => <optgroup key={id} label={l.nome}>
             <option value={`l|${id}`}>{l.nome}: todas</option>
@@ -383,12 +432,33 @@ export function Pacientes() {
           </optgroup>)}
           <option value="-">Sem programa</option>
         </select>
+        <select aria-label="Idade" value={faixa} onChange={e => mudar('idade', e.target.value)} className="campo w-auto">
+          <option value="">Todas as idades</option><option value="0-39">Até 39 anos</option><option value="40-49">40 a 49 anos</option><option value="50-59">50 a 59 anos</option><option value="60-120">60 anos ou mais</option><option value="-">Sem data de nascimento</option>
+        </select>
+        <select aria-label="Ordenar" value={ordem} onChange={e => mudar('ordem', e.target.value)} className="campo w-auto">
+          <option value="">Ordem alfabética</option><option value="pendencias">Pendências primeiro</option><option value="inicio">Início do programa mais recente</option><option value="recentes">Cadastro mais recente</option>
+        </select>
         <div className="relative flex-1 min-w-[220px] max-w-sm ml-auto">
           <Search className="w-4 h-4 text-apoio absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.6} />
           <label htmlFor="busca" className="sr-only">Buscar paciente</label>
-          <input id="busca" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por nome ou e-mail" className="campo pl-9" />
+          <input id="busca" value={busca} onChange={e => mudar('busca', e.target.value)} placeholder="Buscar por nome ou e-mail" className="campo pl-9" />
         </div>
       </div>
+
+      <section aria-label="Filtrar por condição" className="-mt-2 flex flex-col gap-3">
+        {GRUPOS.map((g, i) => (i === 0 || mais) && (
+          <div key={g.nome} role="group" aria-label={g.nome} className="flex flex-col gap-1.5">
+            <p className="text-meta text-apoio">{g.nome}</p>
+            <div className="flex flex-wrap gap-2">{g.itens.filter(d => visivel(d.k)).map(d => chip(d.k))}</div>
+          </div>
+        ))}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-corpo">
+          <button onClick={() => setMais(!mais)} aria-expanded={mais} className="inline-flex items-center gap-1.5 text-cafe hover:underline underline-offset-4">{mais ? 'Menos filtros' : 'Mais filtros: acompanhamento e cadastro'}<ChevronDown className={`w-4 h-4 transition-transform ${mais ? 'rotate-180' : ''}`} /></button>
+          {temFiltro && <button onClick={() => setQ(filtro === 'ativas' ? {} : { sit: filtro }, { replace: true })} className="inline-flex items-center gap-1.5 text-apoio hover:text-texto"><X className="w-4 h-4" />Limpar filtros</button>}
+          {lista && <p className="ml-auto text-meta text-apoio" role="status">{plural(filtrada.length, 'paciente', 'pacientes')}{ligados.length > 1 ? ' com todas as condições marcadas' : ''}</p>}
+        </div>
+        {falhou && <Aviso tipo="erro">Uma parte das pendências não carregou, então os números podem estar incompletos. Recarregue a página.</Aviso>}
+      </section>
 
       <section className="cartao overflow-hidden">
         {/* Desktop: tabela */}
@@ -397,7 +467,7 @@ export function Pacientes() {
             <tr className="text-left text-meta text-apoio">
               <th className="font-normal py-3 px-5">Paciente</th><th className="font-normal py-3 px-4 text-right">Idade</th>
               <th className="font-normal py-3 px-4">Programa</th>
-              <th className="font-normal py-3 px-4">Local</th><th className="font-normal py-3 px-4">Mapa da saúde</th>
+              <th className="font-normal py-3 px-4">Pendências</th><th className="font-normal py-3 px-4">Mapa da saúde</th>
               <th className="font-normal py-3 px-4">Acesso</th><th className="w-10" />
             </tr>
           </thead>
@@ -405,14 +475,14 @@ export function Pacientes() {
             {filtrada.map(p => (
               <tr key={p.id} className="group border-t border-regra hover:bg-tom/50 transition-colors">
                 <td className="py-2.5 px-5">
-                  <Link to={`/painel/pacientes/${p.id}`} className="flex items-center gap-3">
+                  <Link to={ficha(p.id)} className="flex items-center gap-3">
                     <Iniciais nome={p.full_name} />
                     <span className="min-w-0"><span className="block font-medium truncate group-hover:underline underline-offset-4">{p.full_name}</span><span className="block text-meta text-apoio truncate">{p.email}</span></span>
                   </Link>
                 </td>
                 <td className="py-2.5 px-4 text-right tabular-nums">{idadeEm(p.birth_date) ?? <span className="text-apoio/60">·</span>}</td>
                 <td className="py-2.5 px-4">{mats[p.id] ? <><span className="flex items-center gap-1.5"><span className="ponto-programa" data-p={mats[p.id].programs?.program_lines?.slug} />{mats[p.id].programs?.program_lines?.name}</span><span className="block text-meta text-apoio">{[mats[p.id].programs?.name.replace(/^Longevidade /, ''), faseRotulo(mats[p.id]), mats[p.id].status !== 'ativa' ? STATUS_MATRICULA[mats[p.id].status] : null].filter(Boolean).join(' · ')}</span></> : <span className="text-apoio/60">·</span>}</td>
-                <td className="py-2.5 px-4">{LOCAL[p.location ?? ''] ?? <span className="text-apoio/60">·</span>}</td>
+                <td className="py-2.5 px-4">{seloPend(p.id)}</td>
                 <td className="py-2.5 px-4">{mapaSelo(mapas[p.id])}</td>
                 <td className="py-2.5 px-4">{p.status === 'encerrada' ? <Selo>Encerrado</Selo> : p.user_id ? <Selo tom="ok">Ativo</Selo> : <Selo>Sem acesso</Selo>}</td>
                 <td className="pr-4"><ChevronRight className="w-4 h-4 text-apoio/60" strokeWidth={1.6} /></td>
@@ -424,25 +494,26 @@ export function Pacientes() {
         <ul className="md:hidden">
           {filtrada.map((p, i) => (
             <li key={p.id} className={i ? 'border-t border-regra' : ''}>
-              <Link to={`/painel/pacientes/${p.id}`} className="flex items-center gap-3 px-4 py-3 min-h-[60px]">
+              <Link to={ficha(p.id)} className="flex items-center gap-3 px-4 py-3 min-h-[60px]">
                 <Iniciais nome={p.full_name} />
                 <div className="flex-1 min-w-0">
                   <p className="font-medium truncate">{p.full_name}</p>
-                  <p className="text-meta text-apoio truncate">{[mats[p.id] ? nomePrograma(mats[p.id].programs) : null, idadeEm(p.birth_date) ? `${idadeEm(p.birth_date)} anos` : null, LOCAL[p.location ?? ''], mapas[p.id] === 'em_andamento' ? 'mapa em andamento' : null].filter(Boolean).join(' · ')}</p>
+                  <p className="text-meta text-apoio truncate">{[mats[p.id] ? nomePrograma(mats[p.id].programs) : null, idadeEm(p.birth_date) ? `${idadeEm(p.birth_date)} anos` : null, ].filter(Boolean).join(' · ')}</p>
+                  {pendentes(p.id).length > 0 && <div className="mt-1">{seloPend(p.id)}</div>}
                 </div>
                 <ChevronRight className="w-4 h-4 text-apoio/60" strokeWidth={1.6} />
               </Link>
             </li>
           ))}
         </ul>
-        {lista && filtrada.length === 0 && (
+        {lista && (cond || !ligados.length) && filtrada.length === 0 && (
           <div className="p-5">
             <Vazio titulo={busca ? 'Nenhum resultado' : lista.length ? 'Ninguém neste filtro' : 'Nenhuma paciente ainda'}
               texto={busca ? 'Tente outro nome ou e-mail.' : lista.length ? undefined : 'Cadastre a primeira paciente. O acesso é criado na hora, com a senha padrão.'}
               acao={!lista.length ? <Botao tamanho="sm" onClick={novaPaciente}><Plus className="w-4 h-4" />Nova paciente</Botao> : undefined} />
           </div>
         )}
-        {!lista && <div className="p-5 text-corpo text-apoio">Carregando</div>}
+        {(!lista || (!cond && ligados.length > 0)) && <div className="p-5 text-corpo text-apoio">Carregando</div>}
       </section>
 
       <Folha aberto={abrir} titulo="Nova paciente" sub={`O acesso é criado na hora com a senha padrão ${SENHA_PADRAO}. No primeiro acesso ela cria a própria senha.`} onFechar={() => setAbrir(false)}>
