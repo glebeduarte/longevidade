@@ -24,7 +24,7 @@ export function useEstiloDeVida(pid: string) {
   return { resp, dominios }
 }
 
-export function AbaEstilo({ pid, questionarios }: { pid: string; questionarios: ReactNode }) {
+export function AbaEstilo({ pid, questionarios, aoVer }: { aoVer?: (id: string) => void; pid: string; questionarios: ReactNode }) {
   const { dominios, resp } = useEstiloDeVida(pid)
   const esquerda = dominios.filter(d => ['Humor', 'Sono', 'Atividade física'].includes(d.nome))
   const direita = dominios.filter(d => !['Humor', 'Sono', 'Atividade física'].includes(d.nome))
@@ -52,7 +52,7 @@ export function AbaEstilo({ pid, questionarios }: { pid: string; questionarios: 
                   <ul className="mt-1.5">
                     {d.itens.map(r => (
                       <li key={r.id} className="flex items-baseline gap-2 py-1 text-corpo" title={`Respondido em ${dataBR(r.submitted_at)}`}>
-                        <span className="flex-1 min-w-0 text-apoio truncate">{r.questionnaires?.name}{r.flagged && <span className="text-terracota"> · alerta</span>}</span>
+                        <span className="flex-1 min-w-0 text-apoio truncate">{aoVer ? <button type="button" onClick={() => aoVer(r.id)} className="underline underline-offset-4 decoration-apoio/40 hover:text-texto hover:decoration-cafe">{r.questionnaires?.name}</button> : r.questionnaires?.name}{r.flagged && <span className="text-terracota"> · alerta</span>}</span>
                         <span className={`text-right ${r.band_level ? NIVEL[r.band_level].cor : 'text-apoio'}`}>
                           {r.score != null && <span className="tabular-nums text-texto mr-1">{num(r.score, 1)}</span>}{r.band_label ?? 'Registro'}
                         </span>

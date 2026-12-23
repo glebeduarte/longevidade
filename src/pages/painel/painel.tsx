@@ -252,7 +252,7 @@ export function Hoje() {
               {respostas.map(r => {
                 const tema = temaDoDominio(r.questionnaires?.domain ?? '')
                 return (
-                  <Link key={r.id} to={`/painel/pacientes/${r.patient_id}?aba=estilo`} className="rounded-lg border border-borda p-3 flex items-start gap-2.5 hover:border-controle transition-colors" style={{ background: degrade(tema) }}>
+                  <Link key={r.id} to={`/painel/pacientes/${r.patient_id}?aba=estilo&resposta=${r.id}`} className="rounded-lg border border-borda p-3 flex items-start gap-2.5 hover:border-controle transition-colors" style={{ background: degrade(tema) }}>
                     <Icone tema={tema} fundo tamanho={32} className="!bg-folha/80" />
                     <div className="min-w-0">
                       <p className="text-meta font-medium truncate">{nomeLimpo(r.patients?.full_name).split(' ')[0]} · {r.questionnaires?.name}</p>
@@ -270,7 +270,7 @@ export function Hoje() {
 }
 
 /** Folha lateral para formulários curtos. */
-export function Folha({ aberto, titulo, sub, onFechar, children }: { aberto: boolean; titulo: string; sub?: string; onFechar: () => void; children: ReactNode }) {
+export function Folha({ aberto, titulo, sub, onFechar, children, larga = false }: { larga?: boolean; aberto: boolean; titulo: string; sub?: string; onFechar: () => void; children: ReactNode }) {
   useEffect(() => {
     if (!aberto) return
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onFechar()
@@ -280,7 +280,7 @@ export function Folha({ aberto, titulo, sub, onFechar, children }: { aberto: boo
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={titulo}>
       <button className="absolute inset-0 bg-texto/25" aria-label="Fechar" onClick={onFechar} />
-      <div className="relative w-full max-w-[440px] h-full bg-fundo overflow-y-auto shadow-[0_0_40px_rgba(46,34,27,0.18)] entra">
+      <div className={`relative w-full ${larga ? 'max-w-[600px]' : 'max-w-[440px]'} h-full bg-fundo overflow-y-auto shadow-[0_0_40px_rgba(46,34,27,0.18)] entra`}>
         <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4">
           <div><h2 className="titulo-pagina !text-[26px]">{titulo}</h2>{sub && <p className="text-corpo text-apoio mt-1">{sub}</p>}</div>
           <button onClick={onFechar} aria-label="Fechar" className="w-9 h-9 -mr-2 grid place-items-center rounded hover:bg-tom"><X className="w-5 h-5" strokeWidth={1.6} /></button>

@@ -15,6 +15,7 @@ import { AbaPrograma } from './programa'
 import { SEL_MATRICULA, STATUS_MATRICULA, modulos, type Matricula } from '../../lib/programa'
 import { AbaRiscos } from './riscos'
 import { TrocarSenha } from './acesso'
+import { VerResposta } from './resposta'
 
 type Paciente = { id: string; full_name: string; email: string; phone: string | null; birth_date: string | null; location: string | null; status: string; user_id: string | null }
 type Questionario = { id: string; slug: string; name: string; domain: string; sort: number }
@@ -34,6 +35,7 @@ export function FichaPaciente() {
   const nav = useNavigate()
   const [p, setP] = useState<Paciente | null>(null)
   const [aba, setAba] = useState<Aba>(() => (new URLSearchParams(location.search).get('aba') as Aba) || 'atendimento')
+  const [resposta, setResposta] = useState<string | null>(() => new URLSearchParams(location.search).get('resposta'))
   const [mapa, setMapa] = useState<string | null>(null)
   const [mat, setMat] = useState<Matricula | null | undefined>(undefined)
 
@@ -94,14 +96,15 @@ export function FichaPaciente() {
       {aba === 'atendimento' && (clinico ? <AbaAtendimento pid={p.id} nascimento={p.birth_date} classes={slugPrograma === 'diabetes'} /> : <SemAcesso />)}
       {aba === 'programa' && <AbaPrograma pid={p.id} nome={p.full_name} podeGerir={can(profile, perms, 'can_manage_patients')} clinico={clinico} aoEncerrar={() => supabase.from('patients').select('*').eq('id', p.id).maybeSingle().then(({ data }) => setP(data))} />}
       {aba === 'exames' && <AbaExames pid={p.id} nascimento={p.birth_date} podeLancar={podeLancar} bio={<AbaBio pid={p.id} podeLancar={podeLancar} />} />}
-      {aba === 'estilo' && <AbaEstilo pid={p.id} questionarios={<AbaQuestionarios pid={p.id} podeEnviar={can(profile, perms, 'can_manage_patients')} ocultos={md.questionarios_ocultos} />} />}
+      {aba === 'estilo' && <AbaEstilo pid={p.id} aoVer={clinico ? setResposta : undefined} questionarios={<AbaQuestionarios pid={p.id} aoVer={clinico ? setResposta : undefined} podeEnviar={can(profile, perms, 'can_manage_patients')} ocultos={md.questionarios_ocultos} />} />}
       {aba === 'riscos' && (clinico ? <AbaRiscos pid={p.id} nascimento={p.birth_date} calculos={md.calculos} /> : <SemAcesso />)}
       {aba === 'mapa' && (clinico ? <AbaMapa pid={p.id} /> : <SemAcesso />)}
+      {resposta && clinico && <VerResposta key={resposta} pid={p.id} id={resposta} onFechar={() => { setResposta(null); history.replaceState(null, '', `?aba=${aba}`) }} />}
     </div>
   )
 }
 
-export function AbaQuestionarios({ pid, podeEnviar, ocultos = [] }: { pid: string; podeEnviar: boolean; ocultos?: string[] }) {
+export function AbaQuestionarios({ pid, podeEnviar, ocultos = [], aoVer }: { aoVer?: (id: string) => void; pid: string; podeEnviar: boolean; ocultos?: string[] }) {
   const { session } = useAuth()
   const [todos, setTodos] = useState<Questionario[]>([])
   const [envios, setEnvios] = useState<Envio[]>([])
@@ -146,7 +149,7 @@ export function AbaQuestionarios({ pid, podeEnviar, ocultos = [] }: { pid: strin
 
   return (
     <div className="grid xl:grid-cols-12 gap-4 items-start">
-      <Bloco className="xl:col-span-7" icone={<Icone tema="questionario" fundo tamanho={36} />} titulo="Histórico de respostas" sub="Última resposta de cada questionário, com a variação desde a anterior" semPad>
+      <Bloco className="xl:col-span-7" icone={<Icone tema="questionario" fundo tamanho={36} />} titulo="Histórico de respostas" sub={aoVer ? 'Clique em um questionário para ver as perguntas e as respostas' : 'Última resposta de cada questionário, com a variação desde a anterior'} semPad>
         {porQ.size === 0 ? (
           <div className="px-5 pb-5"><Vazio titulo="Nenhum questionário respondido ainda" texto="Envie ao lado e as respostas aparecem aqui com escore e faixa." /></div>
         ) : (
@@ -156,14 +159,15 @@ export function AbaQuestionarios({ pid, podeEnviar, ocultos = [] }: { pid: strin
               <th className="font-normal px-3 py-2 hidden sm:table-cell">Faixa</th><th className="font-normal px-5 py-2 text-right">Variação</th>
             </tr></thead>
             <tbody>
-              {[...porQ.values()].map(([ult, ant]) => {
+              {[...porQ.values()].map(todas => {
+                const [ult, ant] = todas
                 const n = ult.band_level ? NIVEL[ult.band_level] : null
                 const delta = ant && ult.score != null && ant.score != null ? ult.score - ant.score : null
                 return (
-                  <tr key={ult.id} className="border-t border-regra align-top">
+                  <tr key={ult.id} onClick={aoVer && (() => aoVer(ult.id))} className={`border-t border-regra align-top ${aoVer ? 'cursor-pointer hover:bg-tom/60 transition-colors' : ''}`}>
                     <td className="px-5 py-3">
-                      <p className="font-medium">{ult.questionnaires?.name}</p>
-                      <p className="text-meta text-apoio">{ult.questionnaires?.domain} · {dataBR(ult.submitted_at)}{ult.flagged ? ' · ' : ''}{ult.flagged && <span className="text-terracota font-medium">alerta</span>}</p>
+                      {aoVer ? <button type="button" onClick={e => { e.stopPropagation(); aoVer(ult.id) }} className="font-medium text-left underline underline-offset-4 decoration-areia hover:decoration-cafe">{ult.questionnaires?.name}</button> : <p className="font-medium">{ult.questionnaires?.name}</p>}
+                      <p className="text-meta text-apoio">{ult.questionnaires?.domain} · {dataBR(ult.submitted_at)}{todas.length > 1 ? ` · ${todas.length} respostas` : ''}{ult.flagged ? ' · ' : ''}{ult.flagged && <span className="text-terracota font-medium">alerta</span>}</p>
                       <p className={`sm:hidden text-meta mt-0.5 ${n?.cor ?? 'text-apoio'}`}>{ult.band_label ?? 'Registro'}</p>
                     </td>
                     <td className="px-3 py-3 text-right tabular-nums text-[15px]">{ult.score != null ? num(ult.score, 1) : <span className="text-apoio/60">·</span>}</td>
