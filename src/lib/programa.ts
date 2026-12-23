@@ -63,7 +63,7 @@ export type Encontro = {
   matriz?: string | null; janela_dias?: number | null
   id: string; enrollment_id: string; patient_id: string; number: number; kind: 'inicial' | 'seguimento' | 'final' | 'parceiro' | 'reavaliacao'
   title: string; target_date: string; scheduled_at: string | null; status: 'previsto' | 'agendado' | 'realizado' | 'faltou' | 'cancelado'
-  location: 'equilibre' | 'spinel' | null; notes: string | null; done_at: string | null
+  location: 'equilibre' | 'spinel' | null; notes: string | null; done_at: string | null; extra?: boolean
   patients?: { full_name: string } | null
 }
 export type RespostasCheckin = {

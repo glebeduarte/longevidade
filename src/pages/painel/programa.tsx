@@ -504,6 +504,13 @@ function Encontros({ lista, pid, podeGerir, clinico, aoMudar }: { lista: Encontr
   const [matriz, setMatriz] = useState<string | null>(null)
   const [quando, setQuando] = useState('')
   const [erro, setErro] = useState<{ id: string; m: string } | null>(null)
+  const [notas, setNotas] = useState<Array<{ id: string; encounter_id: string; noted_at: string; body: string }>>([])
+  const [ler, setLer] = useState<string | null>(null)
+  useEffect(() => {
+    if (!clinico) return
+    supabase.from('clinical_notes').select('id, encounter_id, noted_at, body').eq('patient_id', pid).not('encounter_id', 'is', null).order('noted_at').order('created_at')
+      .then(({ data }) => setNotas(data ?? []))
+  }, [pid, clinico, lista])
   const comMatriz = lista.some(e => e.matriz)
 
   async function mudar(e: Encontro, patch: Partial<Encontro>) {
@@ -516,12 +523,13 @@ function Encontros({ lista, pid, podeGerir, clinico, aoMudar }: { lista: Encontr
 
   return (
     <Bloco icone={<Icone tema="encontro" fundo tamanho={36} />} titulo={comMatriz ? 'Consultas' : 'Encontros'} semPad
-      sub={comMatriz ? 'Geradas pelo plano. Cada consulta é concluída pela matriz, com os itens obrigatórios feitos ou justificados.' : 'Gerados pelo plano. Agende, registre a presença ou ajuste a data.'}>
+      sub={comMatriz ? 'Geradas pelo plano. Cada consulta é concluída pela matriz, com os itens obrigatórios feitos ou justificados.' : 'Gerados pelo plano. A evolução escrita em Atendimento já marca a etapa como realizada.'}>
       <ol className="pb-2">
         {lista.map(e => {
           const prox = e.status === 'agendado' || (e.status === 'previsto' && e.target_date >= hojeISO())
           const pendente = e.status === 'agendado' || e.status === 'previsto'
-          const janela = e.status === 'previsto' ? textoJanela(e.target_date, e.janela_dias ?? null) : null
+          const textos = notas.filter(n => n.encounter_id === e.id)
+          const janela = e.status === 'previsto' && !e.done_at ? textoJanela(e.target_date, e.janela_dias ?? null) : null
           return (
             <li key={e.id} className="px-5 py-3 border-t border-regra">
               <div className="flex items-center gap-3">
@@ -529,10 +537,13 @@ function Encontros({ lista, pid, podeGerir, clinico, aoMudar }: { lista: Encontr
                 <div className="flex-1 min-w-0">
                   <p className={`text-corpo font-medium ${e.status === 'cancelado' ? 'line-through text-apoio' : ''}`}>{e.title}</p>
                   <p className="text-meta text-apoio">
-                    {e.status === 'realizado' && e.done_at && !e.scheduled_at ? `realizado em ${dataBR(e.done_at)}` : e.scheduled_at ? dataHora(e.scheduled_at) : `previsto para ${dataBR(e.target_date)}`}
+                    {e.status === 'realizado' && e.done_at ? `realizado em ${dataBR(e.done_at)}` : e.done_at ? `atendimento em ${dataBR(e.done_at)} · falta concluir a matriz` : e.scheduled_at ? dataHora(e.scheduled_at) : `previsto para ${dataBR(e.target_date)}`}
                     {janela ? ` · ${janela}` : ''}{e.location ? ` · ${LOCAL[e.location]}` : ''}
                   </p>
                 </div>
+                {textos.length > 0 && (
+                  <button onClick={() => setLer(ler === e.id ? null : e.id)} aria-expanded={ler === e.id} className="text-meta text-cafe underline underline-offset-4 whitespace-nowrap">{ler === e.id ? 'Fechar' : 'Ler evolução'}</button>
+                )}
                 {e.matriz && clinico && (
                   <button onClick={() => { setMatriz(matriz === e.id ? null : e.id); setEdit(null) }} aria-expanded={matriz === e.id}
                     className={`h-8 px-3 rounded-full border text-meta transition-colors ${matriz === e.id ? 'border-cafe bg-cafe text-creme' : 'border-borda hover:border-controle'}`}>Matriz {e.matriz}</button>
@@ -545,6 +556,12 @@ function Encontros({ lista, pid, podeGerir, clinico, aoMudar }: { lista: Encontr
                   </button>
                 )}
               </div>
+              {ler === e.id && textos.map(n => (
+                <div key={n.id} className="mt-3 ml-5 painel-tom p-4">
+                  <p className="text-meta text-apoio mb-1">{dataBR(n.noted_at)}</p>
+                  <p className="text-corpo leading-relaxed whitespace-pre-wrap">{n.body}</p>
+                </div>
+              ))}
               {edit === e.id && (
                 <div className="mt-3 ml-5 painel-tom p-3 flex flex-wrap items-end gap-2">
                   <label className="flex flex-col gap-1"><span className="text-meta text-apoio">Data e hora</span>
@@ -552,7 +569,7 @@ function Encontros({ lista, pid, podeGerir, clinico, aoMudar }: { lista: Encontr
                   <Botao tamanho="sm" variante="linha" onClick={() => mudar(e, { status: 'agendado', scheduled_at: new Date(quando).toISOString() })}>{e.scheduled_at ? 'Remarcar' : 'Agendar'}</Botao>
                   {e.matriz
                     ? clinico && <Botao tamanho="sm" onClick={() => { setMatriz(e.id); setEdit(null) }}><Check className="w-4 h-4" />Concluir pela matriz</Botao>
-                    : <Botao tamanho="sm" onClick={() => mudar(e, { status: 'realizado', done_at: new Date().toISOString() })}><Check className="w-4 h-4" />Realizado</Botao>}
+                    : <Botao tamanho="sm" onClick={() => mudar(e, { status: 'realizado', done_at: e.scheduled_at && new Date(e.scheduled_at) < new Date() ? e.scheduled_at : new Date().toISOString() })}><Check className="w-4 h-4" />Realizado</Botao>}
                   <Botao tamanho="sm" variante="texto" onClick={() => mudar(e, { status: 'faltou' })}>Faltou</Botao>
                 </div>
               )}

@@ -7,9 +7,12 @@ import { useAuth } from '../../auth/AuthProvider'
 import { Botao } from '../../components/ui'
 import { dataBR } from '../../lib/faixas'
 import { CLASSE, classeSugerida, type Classe } from '../../lib/diabetes'
+import { hojeISO, type Encontro } from '../../lib/programa'
 import { calculados, idadeEm, nivelDe, ultimas, type Indicador, type Medida } from '../../lib/clinica'
 
-type Nota = { id: string; kind: 'evolucao' | 'anotacao'; noted_at: string; body: string; author: string | null; profiles: { full_name: string | null } | null }
+/** auto: sem etapa ainda; etapa: encontro da agenda; extra: consulta fora da agenda; fora: não conta no programa */
+type Etapa = 'auto' | 'etapa' | 'extra' | 'fora'
+type Nota = { id: string; kind: 'evolucao' | 'anotacao'; noted_at: string; body: string; author: string | null; etapa: Etapa; encounter_id: string | null; profiles: { full_name: string | null } | null }
 type Problema = { id: string; title: string; detail: string | null; active: boolean; created_at: string; resolved_at: string | null }
 type Conduta = { id: string; kind: 'medicacao' | 'plano'; title: string; detail: string | null; active: boolean; started_at: string; ended_at: string | null; prescription_id?: string | null
   drug_class?: Classe | null; replaces?: string | null; change_reason?: string | null }
@@ -68,23 +71,68 @@ function Evolucao({ pid }: { pid: string }) {
   const [notas, setNotas] = useState<Nota[]>([])
   const [texto, setTexto] = useState('')
   const [tipo, setTipo] = useState<'evolucao' | 'anotacao'>('evolucao')
-  const [data, setData] = useState(() => new Date().toISOString().slice(0, 10))
+  const [data, setData] = useState(hojeISO)
   const [busca, setBusca] = useState('')
   const [filtro, setFiltro] = useState<'todas' | 'evolucao' | 'anotacao'>('todas')
   const [aberta, setAberta] = useState<string | null>(null)
   const [msg, setMsg] = useState<{ t: 'ok' | 'erro'; m: string } | null>(null)
   const [copiado, setCopiado] = useState<string | null>(null)
+  const [encontros, setEncontros] = useState<Encontro[]>([])
+  const [matricula, setMatricula] = useState<string | null | undefined>(undefined)
+  const [etapa, setEtapa] = useState('') // id do encontro, 'extra' ou 'fora'; vazio: o sistema escolhe pela data
+  const [trocando, setTrocando] = useState<string | null>(null)
+  const [erroTroca, setErroTroca] = useState(false)
+  const [salvando, setSalvando] = useState(false)
 
-  const carregar = () => supabase.from('clinical_notes').select('id, kind, noted_at, body, author, profiles:author(full_name)')
-    .eq('patient_id', pid).order('noted_at', { ascending: false }).order('created_at', { ascending: false })
-    .then(({ data }) => setNotas((data as unknown as Nota[]) ?? []))
+  const carregar = () => Promise.all([
+    supabase.from('clinical_notes').select('id, kind, noted_at, body, author, etapa, encounter_id, profiles:author(full_name)')
+      .eq('patient_id', pid).order('noted_at', { ascending: false }).order('created_at', { ascending: false })
+      .then(({ data }) => setNotas((data as unknown as Nota[]) ?? [])),
+    supabase.from('encounters').select('*').eq('patient_id', pid).order('target_date').then(({ data }) => setEncontros((data as Encontro[]) ?? [])),
+    supabase.from('enrollments').select('id').eq('patient_id', pid).in('status', ['ativa', 'pausada']).order('created_at', { ascending: false }).limit(1).maybeSingle()
+      .then(({ data }) => setMatricula(data?.id ?? null)),
+  ])
   useEffect(() => { carregar() }, [pid])
 
+  // Etapa pré-escolhida pela data do atendimento
+  useEffect(() => {
+    if (!matricula || !data) return
+    let vivo = true
+    setEtapa('')
+    supabase.rpc('etapa_sugerida', { p_pid: pid, p_data: data }).maybeSingle().then(({ data: s }) => {
+      const x = s as { etapa: Etapa; encounter_id: string | null } | null
+      if (vivo && x) setEtapa(x.etapa === 'etapa' ? x.encounter_id ?? '' : x.etapa === 'auto' ? '' : x.etapa)
+    })
+    return () => { vivo = false }
+  }, [pid, data, matricula, notas])
+
+  const etapas = encontros.filter(e => e.enrollment_id === matricula && e.kind !== 'parceiro' && e.status !== 'cancelado')
+  const escolhida = etapas.find(e => e.id === etapa)
+  const daEtapa = (v: string) => v === 'extra' || v === 'fora' ? { etapa: v, encounter_id: null } : v ? { etapa: 'etapa', encounter_id: v } : { etapa: 'auto', encounter_id: null }
+  const opcoesEtapa = (<>
+    {etapas.map(e => <option key={e.id} value={e.id}>{e.title} · {e.done_at ? `feita em ${dataBR(e.done_at)}` : e.status === 'agendado' && e.scheduled_at ? `agendada para ${dataBR(e.scheduled_at)}` : `prevista para ${dataBR(e.target_date)}`}</option>)}
+    <option value="extra">Consulta extra, fora da agenda</option>
+    <option value="fora">Não conta como encontro do programa</option>
+  </>)
+
   async function salvar() {
-    setMsg(null)
-    const { error } = await supabase.from('clinical_notes').insert({ patient_id: pid, kind: tipo, noted_at: data, body: texto.trim(), author: session?.user.id })
+    if (salvando) return
+    setMsg(null); setSalvando(true)
+    const { data: nova, error } = await supabase.from('clinical_notes').insert({ patient_id: pid, kind: tipo, noted_at: data, body: texto.trim(), author: session?.user.id, ...(tipo === 'evolucao' ? daEtapa(etapa) : {}) })
+      .select('etapa, encounters(title, status, matriz)').single()
+    setSalvando(false)
     if (error) return setMsg({ t: 'erro', m: 'Não foi possível salvar. Tente de novo.' })
-    setTexto(''); setMsg({ t: 'ok', m: tipo === 'evolucao' ? 'Evolução salva.' : 'Anotação salva.' }); carregar()
+    const enc = (nova as unknown as { encounters: Pick<Encontro, 'title' | 'status' | 'matriz'> | null }).encounters
+    setTexto(''); carregar()
+    setMsg({ t: 'ok', m: tipo === 'anotacao' ? 'Anotação salva.' : !enc ? 'Evolução salva.'
+      : enc.status === 'realizado' ? `Evolução salva. ${enc.title}: realizada em ${dataBR(data)}.` : `Evolução salva em ${enc.title}. Para concluir a consulta, falta a matriz ${enc.matriz} na aba Programa.` })
+  }
+
+  async function trocarEtapa(n: Nota, v: string) {
+    setErroTroca(false)
+    const { error } = await supabase.from('clinical_notes').update(daEtapa(v)).eq('id', n.id)
+    if (error) return setErroTroca(true)
+    setTrocando(null); carregar()
   }
 
   async function copiar(n: Nota) {
@@ -113,7 +161,7 @@ function Evolucao({ pid }: { pid: string }) {
       <div className="p-5 flex flex-col gap-3">
         <div className="flex flex-wrap gap-3">
           <label className="sr-only" htmlFor="ev-data">Data do registro</label>
-          <input id="ev-data" type="date" value={data} onChange={e => setData(e.target.value)} className={`${campo} min-h-[44px] w-auto`} />
+          <input id="ev-data" type="date" max={hojeISO()} value={data} onChange={e => setData(e.target.value)} className={`${campo} min-h-[44px] w-auto`} />
           <label className="sr-only" htmlFor="ev-modelo">Modelo de anamnese</label>
           <select id="ev-modelo" value="" className={`${campo} min-h-[44px] w-auto text-apoio`}
             onChange={e => { const m = MODELOS[e.target.value]; if (m) setTexto(t => (t.trim() ? `${t}\n\n${m}` : m)) }}>
@@ -121,12 +169,25 @@ function Evolucao({ pid }: { pid: string }) {
             {Object.keys(MODELOS).map(k => <option key={k}>{k}</option>)}
           </select>
         </div>
+        {tipo === 'evolucao' && matricula && (
+          <label className="flex flex-col gap-1.5">
+            <span className="text-corpo font-medium">Etapa do programa</span>
+            <select value={etapa} onChange={e => setEtapa(e.target.value)} className={`${campo} min-h-[44px]`}>
+              {!etapa && <option value="">Escolher pela data</option>}
+              {opcoesEtapa}
+            </select>
+            <span className="text-meta text-apoio">{etapa === 'fora' ? 'O texto fica só no histórico clínico.'
+              : escolhida?.done_at ? 'Esta etapa já foi feita. O texto entra como complemento dela.'
+              : `Sugerida pela data. Ao salvar, ${etapa === 'extra' ? 'entra uma consulta extra, já realizada,' : 'esta etapa é marcada como realizada'} no programa e no app da paciente.`}</span>
+          </label>
+        )}
+        {tipo === 'evolucao' && matricula === null && <p className="text-meta text-apoio">Sem programa em andamento. Quando a paciente for matriculada, esta evolução é ligada à etapa correspondente.</p>}
         <label className="sr-only" htmlFor="ev-texto">Texto do registro</label>
         <textarea id="ev-texto" value={texto} onChange={e => setTexto(e.target.value)} rows={12}
           placeholder={tipo === 'evolucao' ? 'Descreva o encontro. O texto fica no histórico da paciente.' : 'Nota interna, fora da evolução.'}
           className={`${campo} py-4 leading-relaxed resize-y min-h-[240px]`} />
         <div className="flex items-center gap-4">
-          <Botao disabled={!texto.trim()} onClick={salvar}>{tipo === 'evolucao' ? 'Salvar evolução' : 'Salvar anotação'}</Botao>
+          <Botao disabled={!texto.trim() || !data || salvando} onClick={salvar}>{tipo === 'evolucao' ? 'Salvar evolução' : 'Salvar anotação'}</Botao>
           {msg && <span className={`text-corpo ${msg.t === 'ok' ? 'text-oliva' : 'text-terracota'}`} role="status">{msg.m}</span>}
         </div>
       </div>
@@ -159,6 +220,22 @@ function Evolucao({ pid }: { pid: string }) {
                       {copiado === n.id ? <><Check className="w-3.5 h-3.5" />Copiado</> : <><Copy className="w-3.5 h-3.5" />Copiar</>}
                     </button>
                   </div>
+                  {n.kind === 'evolucao' && (n.encounter_id || matricula) && (trocando === n.id ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <select aria-label="Etapa do programa" autoFocus value={n.encounter_id ?? (n.etapa === 'fora' ? 'fora' : '')} onChange={e => trocarEtapa(n, e.target.value)} className={`${campo} min-h-[40px] w-auto max-w-full`}>
+                        {!n.encounter_id && n.etapa === 'auto' && <option value="" disabled>Escolha a etapa</option>}
+                        {n.encounter_id && !etapas.some(e => e.id === n.encounter_id) && <option value={n.encounter_id} disabled>{encontros.find(e => e.id === n.encounter_id)?.title ?? 'Programa anterior'}</option>}
+                        {opcoesEtapa}
+                      </select>
+                      <button onClick={() => { setTrocando(null); setErroTroca(false) }} className="text-meta text-apoio hover:text-texto">Cancelar</button>
+                      {erroTroca && <span className="text-meta text-terracota" role="alert">Não foi possível trocar. Tente de novo.</span>}
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-meta text-apoio">
+                      <span className={n.encounter_id ? 'text-oliva font-medium' : ''}>{encontros.find(e => e.id === n.encounter_id)?.title ?? (n.etapa === 'fora' ? 'Não conta no programa' : 'Sem etapa do programa')}</span>
+                      {matricula && (n.author === profile?.id || profile?.role === 'medica') && <> · <button onClick={() => { setTrocando(n.id); setErroTroca(false) }} className="underline underline-offset-4 hover:text-texto">Trocar etapa</button></>}
+                    </p>
+                  ))}
                   <p className={`mt-2 text-[15px] leading-relaxed whitespace-pre-wrap ${ab ? '' : 'line-clamp-3'}`}>{n.body}</p>
                   {n.body.split('\n').length > 3 || n.body.length > 260 ? (
                     <button onClick={() => setAberta(ab ? null : n.id)} className="mt-1 text-corpo text-cafe hover:underline">{ab ? 'Recolher' : 'Ler tudo'}</button>
