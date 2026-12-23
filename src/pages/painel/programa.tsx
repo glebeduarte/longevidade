@@ -81,7 +81,7 @@ export function AbaPrograma({ pid, nome, podeGerir, clinico, aoEncerrar }:
 
       <div className="grid xl:grid-cols-12 gap-4 items-start">
         <div className="xl:col-span-7 flex flex-col gap-4">
-          <Encontros lista={encontros} pid={pid} podeGerir={podeGerir && !encerrada} clinico={clinico} aoMudar={carregar} />
+          <Encontros lista={encontros} pid={pid} podeGerir={podeGerir} encerrada={!!encerrada} clinico={clinico} aoMudar={carregar} />
           {obes && <EvolucaoObesidade pid={pid} mat={mat} />}
           {obes && <Metas pid={pid} mat={mat} podeEditar={!encerrada} />}
           {obes && <AvaliacaoPainel pid={pid} podeRevisar={podeGerir} />}
@@ -499,10 +499,11 @@ function Historico({ eventos, planos = false }: { eventos: EventoMatricula[]; pl
   )
 }
 
-function Encontros({ lista, pid, podeGerir, clinico, aoMudar }: { lista: Encontro[]; pid: string; podeGerir: boolean; clinico: boolean; aoMudar: () => void }) {
+function Encontros({ lista, pid, podeGerir, encerrada, clinico, aoMudar }: { lista: Encontro[]; pid: string; podeGerir: boolean; encerrada: boolean; clinico: boolean; aoMudar: () => void }) {
   const [edit, setEdit] = useState<string | null>(null)
   const [matriz, setMatriz] = useState<string | null>(null)
-  const [quando, setQuando] = useState('')
+  const [data, setData] = useState('')
+  const [hora, setHora] = useState('09:00')
   const [erro, setErro] = useState<{ id: string; m: string } | null>(null)
   const [notas, setNotas] = useState<Array<{ id: string; encounter_id: string; noted_at: string; body: string }>>([])
   const [ler, setLer] = useState<string | null>(null)
@@ -519,15 +520,24 @@ function Encontros({ lista, pid, podeGerir, clinico, aoMudar }: { lista: Encontr
     if (error) return setErro({ id: e.id, m: error.message })
     setEdit(null); aoMudar()
   }
+  // Abre com a data que vale hoje para o encontro: a do atendimento, a agendada ou a prevista
+  function abrir(e: Encontro) {
+    if (edit === e.id) return setEdit(null)
+    const base = e.done_at ?? (e.status === 'agendado' ? e.scheduled_at : null)
+    const local = base ? new Date(new Date(base).getTime() - new Date(base).getTimezoneOffset() * 6e4).toISOString() : null
+    setData(local?.slice(0, 10) ?? e.target_date)
+    setHora(!e.done_at && local ? local.slice(11, 16) : '09:00')
+    setEdit(e.id); setMatriz(null); setErro(null)
+  }
+  const meioDia = () => new Date(`${data}T12:00:00`).toISOString()
   const tom = (s: Encontro['status']) => s === 'realizado' ? 'ok' : s === 'agendado' ? 'escuro' : s === 'faltou' ? 'risco' : 'neutro'
 
   return (
     <Bloco icone={<Icone tema="encontro" fundo tamanho={36} />} titulo={comMatriz ? 'Consultas' : 'Encontros'} semPad
-      sub={comMatriz ? 'Geradas pelo plano. Cada consulta é concluída pela matriz, com os itens obrigatórios feitos ou justificados.' : 'Gerados pelo plano. A evolução escrita em Atendimento já marca a etapa como realizada.'}>
+      sub={comMatriz ? 'Geradas pelo plano. Cada consulta é concluída pela matriz, com os itens obrigatórios feitos ou justificados.' : 'Gerados pelo plano. A evolução escrita em Atendimento já marca a etapa como realizada. Use a seta para editar a data.'}>
       <ol className="pb-2">
         {lista.map(e => {
-          const prox = e.status === 'agendado' || (e.status === 'previsto' && e.target_date >= hojeISO())
-          const pendente = e.status === 'agendado' || e.status === 'previsto'
+          const futura = data > hojeISO()
           const textos = notas.filter(n => n.encounter_id === e.id)
           const janela = e.status === 'previsto' && !e.done_at ? textoJanela(e.target_date, e.janela_dias ?? null) : null
           return (
@@ -549,9 +559,8 @@ function Encontros({ lista, pid, podeGerir, clinico, aoMudar }: { lista: Encontr
                     className={`h-8 px-3 rounded-full border text-meta transition-colors ${matriz === e.id ? 'border-cafe bg-cafe text-creme' : 'border-borda hover:border-controle'}`}>Matriz {e.matriz}</button>
                 )}
                 <Selo tom={tom(e.status)}>{STATUS_ENCONTRO[e.status]}</Selo>
-                {podeGerir && (prox || (e.matriz && pendente)) && (
-                  <button onClick={() => { setEdit(edit === e.id ? null : e.id); setMatriz(null); setQuando(e.scheduled_at ? new Date(new Date(e.scheduled_at).getTime() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : `${e.target_date}T09:00`) }}
-                    aria-expanded={edit === e.id} aria-label={`Opções de ${e.title}`} className="w-8 h-8 grid place-items-center rounded hover:bg-tom text-apoio">
+                {podeGerir && e.status !== 'cancelado' && (
+                  <button onClick={() => abrir(e)} aria-expanded={edit === e.id} aria-label={`Editar a data de ${e.title}`} title="Editar data" className="w-8 h-8 shrink-0 grid place-items-center rounded hover:bg-tom text-apoio">
                     <ChevronDown className={`w-4 h-4 transition-transform ${edit === e.id ? 'rotate-180' : ''}`} />
                   </button>
                 )}
@@ -563,14 +572,23 @@ function Encontros({ lista, pid, podeGerir, clinico, aoMudar }: { lista: Encontr
                 </div>
               ))}
               {edit === e.id && (
-                <div className="mt-3 ml-5 painel-tom p-3 flex flex-wrap items-end gap-2">
-                  <label className="flex flex-col gap-1"><span className="text-meta text-apoio">Data e hora</span>
-                    <input type="datetime-local" value={quando} onChange={x => setQuando(x.target.value)} className="campo w-auto" /></label>
-                  <Botao tamanho="sm" variante="linha" onClick={() => mudar(e, { status: 'agendado', scheduled_at: new Date(quando).toISOString() })}>{e.scheduled_at ? 'Remarcar' : 'Agendar'}</Botao>
-                  {e.matriz
-                    ? clinico && <Botao tamanho="sm" onClick={() => { setMatriz(e.id); setEdit(null) }}><Check className="w-4 h-4" />Concluir pela matriz</Botao>
-                    : <Botao tamanho="sm" onClick={() => mudar(e, { status: 'realizado', done_at: e.scheduled_at && new Date(e.scheduled_at) < new Date() ? e.scheduled_at : new Date().toISOString() })}><Check className="w-4 h-4" />Realizado</Botao>}
-                  <Botao tamanho="sm" variante="texto" onClick={() => mudar(e, { status: 'faltou' })}>Faltou</Botao>
+                <div className="mt-3 ml-5 painel-tom p-3 flex flex-col gap-3">
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="flex flex-col gap-1"><span className="text-meta text-apoio">{e.done_at ? 'Data em que foi realizado' : 'Data'}</span>
+                      <input type="date" value={data} max={e.done_at ? hojeISO() : undefined} onChange={x => setData(x.target.value)} className="campo w-auto" /></label>
+                    {!e.done_at && !encerrada && <label className="flex flex-col gap-1"><span className="text-meta text-apoio">Hora, para agendar</span>
+                      <input type="time" value={hora} onChange={x => setHora(x.target.value)} className="campo w-auto" /></label>}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {e.done_at ? <Botao tamanho="sm" disabled={!data || futura} onClick={() => mudar(e, { done_at: meioDia() })}>Salvar data</Botao> : <>
+                      {e.status !== 'agendado' && <Botao tamanho="sm" variante="linha" disabled={!data} onClick={() => mudar(e, { target_date: data })}>Salvar data prevista</Botao>}
+                      {!encerrada && <Botao tamanho="sm" variante="linha" disabled={!data || !hora} onClick={() => mudar(e, { status: 'agendado', scheduled_at: new Date(`${data}T${hora}`).toISOString() })}>{e.status === 'agendado' ? 'Remarcar' : 'Agendar'}</Botao>}
+                      {e.matriz
+                        ? clinico && !encerrada && <Botao tamanho="sm" onClick={() => { setMatriz(e.id); setEdit(null) }}><Check className="w-4 h-4" />Concluir pela matriz</Botao>
+                        : <Botao tamanho="sm" disabled={!data || futura} onClick={() => mudar(e, { status: 'realizado', done_at: meioDia() })}><Check className="w-4 h-4" />Realizado nesta data</Botao>}
+                      {!encerrada && e.status !== 'faltou' && <Botao tamanho="sm" variante="texto" onClick={() => mudar(e, { status: 'faltou' })}>Faltou</Botao>}
+                    </>}
+                  </div>
                 </div>
               )}
               {erro?.id === e.id && <div className="mt-2 ml-5"><Aviso tipo="erro">{erro.m}</Aviso></div>}
